@@ -125,6 +125,16 @@
   - Canvas で描いて保存。出力解像度は標準（1x）/ 高解像度（2x、既定）/ 最高（3x、長辺 4096px まで）。写真入りは自動で JPEG（PNG も選べる）、ファイルサイズを表示し 5MB を超えたら知らせる。対応端末では共有シートから直接投稿できる
   - ファイルも写真もブラウザ内だけで処理し、アップロードしない
 
+- **Traktor マッピングメーカー**  
+  汎用 MIDI 機材の Traktor 用マッピングを AI に作らせ、検証して .tsi で書き出せるツール。MIDI Learn と既存 .tsi の改造にも対応。  
+  URL: `/tools/traktor-mapping`
+  - 機材名・ポート・Device Target と「やりたいこと」を書いてプロンプトをコピーし、自分の AI（ChatGPT / Claude / Gemini）に貼って、返ってきた JSON を貼り戻す（アプリは外部 API を呼ばない）
+  - MIDI の番号は、マニュアルの MIDI Implementation Chart を AI に添付するか、Web MIDI の MIDI Learn で調べる（ch / CC・Note・PitchBend / 番号 / 値の範囲を一覧にし、button / fader / encoder（3Fh/41h・7Fh/01h）を推定。名前を付けるとプロンプトに入る）
+  - 既存の .tsi（Traktor Settings.tsi のような複数デバイス入りの大きなファイルも可）からデバイスを選び、「これを改造して」と頼める
+  - 貼り戻した JSON はその場で検証し、エラーと注意をパス付きで表示。エラーを AI に伝える文をコピーできる
+  - マッピングを表でプレビューし、同じ MIDI への入力の重複や、設定されていない Modifier を条件にした割り当てを色付きで示す
+  - .tsi と JSON をダウンロード。読み書きは `src/lib/traktor-mapping/`（入力・MIDI Learn の結果は localStorage に保存）
+
 - **ルーレット**（外部）  
   シンプルで使いやすいルーレットアプリ。選択肢を入力してスピンするだけで、ランダムな結果が得られます。  
   別ホストで公開しているツールへのリンクです（このリポジトリには埋め込んでいません）。  
@@ -184,13 +194,15 @@ src/
 ├─ lib/               画面から独立した純粋ロジック
 │  ├─ trip-scheduler/ 旅程パズルのデータモデル・導出・制約チェック
 │  ├─ trip-notes/     旅のしおりのデータモデル・日時処理・夜のカバレッジ計算・共有URL
-│  └─ timetable/      マイタイムテーブルのデータ形式・取り込みの正規化・共有URL・AI プロンプト
+│  ├─ timetable/      マイタイムテーブルのデータ形式・取り込みの正規化・共有URL・AI プロンプト
+│  └─ traktor-mapping/ Traktor のマッピング(.tsi)の読み書き・中間 JSON の検証・コマンドカタログ
 ├─ routes/            TanStack Router のファイルベースルート
 │  ├─ tools/actual-size-layout/  原寸レイアウトメーカーの実装
 │  ├─ tools/trip-scheduler/  旅程パズルの実装（`-components` / `-lib` はルート対象外）
 │  ├─ tools/trip-notes/      旅のしおりの実装（4タブ構成の予約ダッシュボード）
 │  ├─ tools/taiwan-arrival-card/  台湾入国カードメーカーの実装（xlsx生成・選択肢マスタ・AI取り込み）
-│  └─ tools/timetable/       マイタイムテーブルの実装（グリッド・マイ・いま・つぎ・共有）
+│  ├─ tools/timetable/       マイタイムテーブルの実装（グリッド・マイ・いま・つぎ・共有）
+│  └─ tools/traktor-mapping/ Traktor マッピングメーカーの実装（AI プロンプト・MIDI Learn・プレビュー・書き出し）
 ├─ styles.css         Tailwind CSS ベースのグローバルスタイル
 └─ routeTree.gen.ts   TanStack Router 自動生成ファイル
 ```

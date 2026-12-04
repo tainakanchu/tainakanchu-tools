@@ -170,6 +170,15 @@ export const TOOL_META: ReadonlyArray<ToolMeta> = [
     ogImagePath: '/assets/og/setlist-card.png',
     category: 'event',
   },
+  {
+    slug: 'traktor-mapping',
+    name: 'Traktor マッピングメーカー',
+    description:
+      '汎用 MIDI 機材の Traktor 用マッピングを AI に作らせ、検証して .tsi で書き出せるツール。MIDI Learn と既存 .tsi の改造にも対応。',
+    path: '/tools/traktor-mapping',
+    ogImagePath: '/assets/og/traktor-mapping.png',
+    category: 'event',
+  },
 ]
 
 /**
@@ -208,7 +217,13 @@ const ORDER_BY_CATEGORY: Record<ToolCategoryId, ReadonlyArray<string>> = {
     'meeting-recorder',
     'magnify-image',
   ],
-  event: ['timetable', 'drum-roll', 'setlist-card', 'online-roulette'],
+  event: [
+    'timetable',
+    'drum-roll',
+    'setlist-card',
+    'traktor-mapping',
+    'online-roulette',
+  ],
 }
 
 function sortByCategoryOrder(

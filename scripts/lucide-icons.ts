@@ -8,7 +8,7 @@
 
 // ---------------------------------------------------------------------------
 // Lucide path data（静的データ）
-// extracted from lucide-react icons/{printer,id-card,ruler,map,train-front,puzzle,notebook-pen,ticket,clock,sparkles,drum,plane-landing,stamp,layers,palette,map-pinned,coffee,heart,calendar-clock,music,mic,headphones,audio-lines,disc-3,list-music,image}.
+// extracted from lucide-react icons/{printer,id-card,ruler,map,train-front,puzzle,notebook-pen,ticket,clock,sparkles,drum,plane-landing,stamp,layers,palette,map-pinned,coffee,heart,calendar-clock,music,mic,headphones,audio-lines,disc-3,list-music,image,sliders-vertical,keyboard-music}.
 // viewBox 0 0 24 24、stroke ベース。シーンがパーツ単位で再色できるよう
 // shapes を part ごとに分けている（例: sparkles の小ドット）。
 // ---------------------------------------------------------------------------
@@ -324,6 +324,32 @@ export const ICONS = {
       ['rect', { width: '18', height: '18', x: '3', y: '3', rx: '2', ry: '2' }],
       ['circle', { cx: '9', cy: '9', r: '2' }],
       ['path', { d: 'm21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21' }],
+    ],
+  },
+  'sliders-vertical': {
+    all: [
+      ['path', { d: 'M10 8h4' }],
+      ['path', { d: 'M12 21v-9' }],
+      ['path', { d: 'M12 8V3' }],
+      ['path', { d: 'M17 16h4' }],
+      ['path', { d: 'M19 12V3' }],
+      ['path', { d: 'M19 21v-5' }],
+      ['path', { d: 'M3 14h4' }],
+      ['path', { d: 'M5 10V3' }],
+      ['path', { d: 'M5 21v-7' }],
+    ],
+  },
+  'keyboard-music': {
+    all: [
+      ['rect', { width: '20', height: '16', x: '2', y: '4', rx: '2' }],
+      ['path', { d: 'M6 8h4' }],
+      ['path', { d: 'M14 8h.01' }],
+      ['path', { d: 'M18 8h.01' }],
+      ['path', { d: 'M2 12h20' }],
+      ['path', { d: 'M6 12v4' }],
+      ['path', { d: 'M10 12v4' }],
+      ['path', { d: 'M14 12v4' }],
+      ['path', { d: 'M18 12v4' }],
     ],
   },
 } as const satisfies Record<string, IconParts>
