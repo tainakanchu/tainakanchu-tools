@@ -114,6 +114,41 @@ describe('プレビュー', () => {
     expect(r.flaggedCount).toBe(2)
   })
 
+  it('同じコマンドをターゲット違いで同時に動かす重複は印さない(ほかのコマンドが混ざれば印す)', () => {
+    const fxOn = {
+      midi: { channel: 1, note: 20 },
+      direction: 'in',
+      command: 'Mixer > Mixer FX On',
+      control: 'button',
+      interaction: 'toggle',
+    }
+    const ok = buildPreview(
+      doc([
+        { ...fxOn, target: 'A' },
+        { ...fxOn, target: 'B' },
+      ]),
+      input,
+    )
+    expect(ok.rows.map((x) => x.flags)).toEqual([[], []])
+    expect(ok.flaggedCount).toBe(0)
+
+    const mixed = buildPreview(
+      doc([
+        { ...fxOn, target: 'A' },
+        { ...fxOn, target: 'B' },
+        { ...play, midi: { channel: 1, note: 20 } },
+        // 同じコマンド・同じターゲットの重複は印す
+        { ...fxOn, midi: { channel: 1, note: 21 }, target: 'A' },
+        { ...fxOn, midi: { channel: 1, note: 21 }, target: 'A' },
+      ]),
+      input,
+    )
+    expect(
+      mixed.rows.map((x) => x.flags.some((f) => f.kind === 'duplicate')),
+    ).toEqual([true, true, true, true, true])
+    expect(mixed.rows[0].flags[0].message).toContain('3 件')
+  })
+
   it('設定されていない Modifier を条件に使っていたら印す', () => {
     const r = buildPreview(
       doc([{ ...play, modifiers: [{ modifier: 2, value: 1 }] }]),

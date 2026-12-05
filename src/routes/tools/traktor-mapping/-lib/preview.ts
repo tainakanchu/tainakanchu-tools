@@ -5,7 +5,8 @@
  * - 検証は validateMappingJson に任せる。この層は「人が表で確かめるときに
  *   気づくべき点」を足すだけ(ライブラリの検証はエラーにならないが、たいてい意図と違うもの)。
  *   - 同じ MIDI に複数の in(modifier 条件まで同じもの)。条件が違えば Shift 違いの
- *     正当な割り当てなので数えない。
+ *     正当な割り当てなので数えない。同じコマンドをターゲットだけ変えて同時に動かすもの
+ *     (1 つのボタンで両デッキのフィルターをまとめてオン/オフ)も意図した重複なので数えない。
  *   - modifier 条件に使っているのに、その Modifier を設定する割り当てが無い。
  *     条件が永遠に成り立たず(または常に 0 のまま)、割り当てが効かない。
  *   - カタログに無いコマンド(#ID)・名前が不確かなコマンド。
@@ -121,6 +122,14 @@ function conditionKey(m: ResolvedMapping): string {
   return m.conditions.map((c) => `${c.id}:${c.target}:${c.valueBits}`).join('|')
 }
 
+/**
+ * 同じコマンドをターゲットだけ変えた割り当てか。1 つのボタンで A と B を同時に切り替える
+ * 意図した重複なので、重複として印さない。
+ */
+function isTargetVariant(a: ResolvedMapping, b: ResolvedMapping): boolean {
+  return a.commandId === b.commandId && a.target !== b.target
+}
+
 /** 画面の入力(空でないものだけ)で device を上書きする */
 export function applyDeviceInput(
   doc: MappingJsonV1,
@@ -166,12 +175,14 @@ export function buildPreview(text: string, input: DeviceInput): PreviewResult {
   const resolved = v.resolved.mappings
   const entries = v.doc.mappings
 
-  // 同じ MIDI + 同じ条件の in を数える
-  const inCount = new Map<string, number>()
+  // 同じ MIDI + 同じ条件の in をまとめる
+  const inGroups = new Map<string, Array<ResolvedMapping>>()
   for (const m of resolved) {
     if (m.direction !== 'in') continue
     const key = `${m.midiName}#${conditionKey(m)}`
-    inCount.set(key, (inCount.get(key) ?? 0) + 1)
+    const group = inGroups.get(key)
+    if (group) group.push(m)
+    else inGroups.set(key, [m])
   }
   // 設定される Modifier(in で Modifier #n に割り当てられているもの)
   const modifierSet = new Set<number>()
@@ -189,11 +200,11 @@ export function buildPreview(text: string, input: DeviceInput): PreviewResult {
     const entry = entries[i]
     const flags: Array<RowFlag> = []
     if (m.direction === 'in') {
-      const n = inCount.get(`${m.midiName}#${conditionKey(m)}`) ?? 0
-      if (n > 1) {
+      const group = inGroups.get(`${m.midiName}#${conditionKey(m)}`) ?? []
+      if (group.some((other) => other !== m && !isTargetVariant(m, other))) {
         flags.push({
           kind: 'duplicate',
-          message: `同じ MIDI に入力の割り当てが ${n} 件あります(modifier 条件も同じ)。1 回の操作で全部が動きます`,
+          message: `同じ MIDI に入力の割り当てが ${group.length} 件あります(modifier 条件も同じ)。1 回の操作で全部が動きます`,
         })
       }
     }

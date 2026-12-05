@@ -25,6 +25,13 @@
  *     感度は実データのジョグの中央値(1.0)を目安にする。
  *   - Shift は「Shift 自体が MIDI を出す(Modifier で表す)」機材と、「Shift 中は別の番号が
  *     出る(Pioneer の多く。Modifier は使えない)」機材がある。どちらかはマニュアルで確かめさせる。
+ *     両方に当てはまる機材(DDJ-FLX4)は後者を優先し、Modifier は Shift 版の番号が無いものだけに使う。
+ *   - 同じ MIDI の in の重複は、同じコマンドをターゲット違いで同時に動かすもの(両デッキの
+ *     フィルターをまとめてオン/オフ)だけ認め、ほかは modifier 条件で区別させる。
+ *   - 位置ごとに 7F / 00 を送るスイッチは、direct だと 00 で何もしない(オフに戻らない)ので、
+ *     オン/オフのコマンドは hold にさせる。
+ *   - マニュアルの表でチャンネルや NOTE/CC の欄とステータスバイトが食い違う例があった(FLX4)。
+ *     ステータスバイトを正とさせる。
  *   - LED は led を省略して既定に任せる。値で光り方を変えたいときだけ min = max の形を使う。
  *     「範囲内なら点灯」という説明は Hotcue n Type の既定 -1〜5(-1 = なし)と食い違うので書かない
  *     (実データの Hotcue n Type の LED は -1〜5 が多数派で、それで正しく光っている)。
@@ -209,7 +216,11 @@ export function buildMappingPrompt(input: PromptInput): string {
        Modifier は使えません。Shift 中に出る別の番号に、Shift 時の機能をそのまま割り当てます(modifiers は不要)。
        Shift 版の番号に割り当てる機能が無ければ、通常と同じ機能を割り当ててください
        (Shift を押したままでもジョグなどの操作が止まらないように)。
-   同じ MIDI に複数の in を割り当てるときは、modifiers の条件で必ず区別してください。
+   (a) と (b) の両方に当てはまる機材(Shift ボタン自身もノートを出し、かつ Shift 中は各ボタンが別の番号を出す。DDJ-FLX4 など)は、
+   **(b) を優先**してください。Shift 版の番号があるコントロールは、その番号に Shift 時の機能を割り当てます(modifiers は付けない)。
+   Shift ボタンを Modifier にする (a) の方法は、Shift 版の番号が無いコントロールで Shift 時の機能を分けたいときだけ使います。
+   同じ MIDI に複数の in を割り当てるとき: **同じコマンドをターゲット違いで同時に動かす意図的な重複は構いません**
+   (例: 1 つのボタンで "Mixer > Mixer FX On" をデッキ A と B まとめて切り替える)。それ以外の重複は modifiers の条件で区別してください。
 8. target はデッキ系のコマンドなら "A"〜"D"、FX Unit 系なら "FX1"〜"FX4"。device.target に従わせたいときは "Device" です。
 9. フェーダーとノブは control: "fader", interaction: "direct"。相対値を送る無限ノブは
    control: "encoder", interaction: "relative" で、encoderMode("7Fh/01h" か "3Fh/41h")をマニュアルか
@@ -254,6 +265,9 @@ export function buildMappingPrompt(input: PromptInput): string {
     ボタンに長押しの番号があるときは、長押し中の動きを確認事項に書いてください。
 21. **位置ごとに別の番号が出るロータリースイッチ**(CH SELECT など): 各位置の番号に control: "button",
     interaction: "direct" で、その位置に当たる value を割り当てます。
+    位置ごとの番号が 7F(その位置になった)と 00(その位置を離れた)の両方を送る機材では、direct は 00 を受けても何もせず、
+    オフに戻りません。**オン/オフのコマンドは interaction: "hold" で割り当ててください**(7F でオン、00 でオフ)。
+    値を選ぶ enum のコマンドは direct のままで構いません(次の位置の 7F で切り替わります)。
 22. **細かい設定の目安**
     - softTakeover: テンポ("Deck Common > Tempo Adjust")は true を推奨。ミキサー(Volume・EQ・Filter など)は好みで、
       ライブ用に最初の操作ですぐ効かせたいなら false も選択肢です。
@@ -262,7 +276,10 @@ export function buildMappingPrompt(input: PromptInput): string {
     - ブラウズ用のエンコーダー("Browser > List > Select Up/Down" など)は rotarySensitivity を省略(既定 5)で構いません
       (実データでは 74 件中 69 件が 5)。
 23. **機材側で必要な設定**(PC コントロールモード / MIDI モードへの切り替え、MIXER MODE、ユーティリティの設定など)を
-    マニュアルから拾い、確認事項に列挙してください。`)
+    マニュアルから拾い、確認事項に列挙してください。
+24. **マニュアル内の食い違い**: MIDI 一覧の表で、チャンネルの欄とステータスバイト(例: B4 = ch5)が食い違うときは、
+    **ステータスバイトを優先**し、確認事項に書いてください。種別の欄(NOTE / CC)とステータス(9n = Note、Bn = CC)が
+    食い違うときも同じです。`)
 
   sections.push(`## 出力の型
 \`\`\`ts

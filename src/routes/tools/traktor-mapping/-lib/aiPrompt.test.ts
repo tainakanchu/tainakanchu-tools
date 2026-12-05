@@ -120,6 +120,45 @@ describe('buildMappingPrompt', () => {
     expect(p).toContain('機材側で必要な設定')
   })
 
+  it('FLX4 で見つかった点(Shift の両方型・意図した重複・7F/00 の位置スイッチ・マニュアルの食い違い)を書く', () => {
+    const p = buildMappingPrompt(base)
+    // Shift 自身も番号を出し、Shift 中は別番号になる機材は (b) を優先
+    expect(p).toContain('(a) と (b) の両方に当てはまる機材')
+    expect(p).toContain('**(b) を優先**')
+    expect(p).toContain(
+      'Shift ボタンを Modifier にする (a) の方法は、Shift 版の番号が無いコントロールで',
+    )
+    // 同じコマンドのターゲット違いは重複してよい。「必ず区別」とは書かない
+    expect(p).toContain(
+      '同じコマンドをターゲット違いで同時に動かす意図的な重複は構いません',
+    )
+    expect(p).toContain('それ以外の重複は modifiers の条件で区別してください')
+    expect(p).not.toContain('modifiers の条件で必ず区別')
+    // 7F/00 を送る位置スイッチのオン/オフは hold、enum は direct
+    expect(p).toContain('7F(その位置になった)と 00(その位置を離れた)')
+    expect(p).toContain(
+      'オン/オフのコマンドは interaction: "hold" で割り当ててください',
+    )
+    expect(p).toContain('値を選ぶ enum のコマンドは direct のまま')
+    // マニュアル内の食い違いはステータスバイトを優先
+    expect(p).toMatch(/24\. \*\*マニュアル内の食い違い\*\*/)
+    expect(p).toContain('B4 = ch5')
+    expect(p).toContain('**ステータスバイトを優先**')
+    expect(p).toContain('9n = Note、Bn = CC')
+  })
+
+  it('ルールの番号は 1 から連番のまま(本文中で番号を参照しているため)', () => {
+    const p = buildMappingPrompt(base)
+    const rules = p.slice(p.indexOf('## ルール'), p.indexOf('## 出力の型'))
+    const numbers = [...rules.matchAll(/^(\d+)\. /gm)].map((m) => Number(m[1]))
+    expect(numbers).toEqual(Array.from({ length: 24 }, (_, i) => i + 1))
+    expect(rules).toMatch(/^7\. \*\*Shift の作り方/m)
+    expect(rules).toMatch(/^15\. \*\*ミキシングの方式/m)
+    expect(rules).toMatch(
+      /^21\. \*\*位置ごとに別の番号が出るロータリースイッチ/m,
+    )
+  })
+
   it('連番の説明の例は一覧に実際にまとめて載っている名前を使う', () => {
     const p = buildMappingPrompt(base)
     expect(p).toContain(CATALOG_SERIES_NOTE)
