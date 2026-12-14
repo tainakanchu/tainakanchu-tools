@@ -8,6 +8,7 @@ import {
   formatBytes,
   formatDuration,
   parseSessionMeta,
+  sanitizeFileNamePart,
   serializeSessionMeta,
   sessionState,
 } from './session'
@@ -26,6 +27,42 @@ describe('命名', () => {
 
   it('書き出しのベース名は meeting-YYYYMMDD-HHmm', () => {
     expect(fileBaseName(CREATED)).toBe('meeting-20261020-0905')
+  })
+
+  it('タイトルがあればベース名の先頭に使う', () => {
+    expect(fileBaseName(CREATED, '週次定例')).toBe('週次定例-20261020-0905')
+  })
+
+  it('タイトルが空・記号だけで空になるときは meeting- に戻る', () => {
+    expect(fileBaseName(CREATED, '')).toBe('meeting-20261020-0905')
+    expect(fileBaseName(CREATED, '   ')).toBe('meeting-20261020-0905')
+    expect(fileBaseName(CREATED, '...')).toBe('meeting-20261020-0905')
+  })
+})
+
+describe('sanitizeFileNamePart', () => {
+  it('日本語はそのまま残す', () => {
+    expect(sanitizeFileNamePart('営業 定例会議')).toBe('営業 定例会議')
+  })
+
+  it('使えない文字を _ に置き換える', () => {
+    expect(sanitizeFileNamePart('a\\b/c:d*e?f"g<h>i|j')).toBe(
+      'a_b_c_d_e_f_g_h_i_j',
+    )
+    expect(sanitizeFileNamePart('a\u0001b\u007fc')).toBe('a_b_c')
+  })
+
+  it('空白をまとめて前後を削り、末尾のドットと空白を落とす', () => {
+    expect(sanitizeFileNamePart('  a \t\n b  ')).toBe('a b')
+    expect(sanitizeFileNamePart('memo. . ')).toBe('memo')
+    expect(sanitizeFileNamePart('...')).toBe('')
+  })
+
+  it('60 コードポイントで切る（サロゲートペアを壊さない）', () => {
+    const out = sanitizeFileNamePart('😀'.repeat(100))
+    expect(Array.from(out)).toHaveLength(60)
+    expect(out).toBe('😀'.repeat(60))
+    expect(sanitizeFileNamePart('あ'.repeat(61))).toBe('あ'.repeat(60))
   })
 })
 
@@ -66,6 +103,26 @@ describe('meta.json の往復', () => {
     expect(
       parseSessionMeta(JSON.stringify({ ...meta, createdAt: 'yesterday' })),
     ).toBeNull()
+  })
+
+  it('タイトルは前後の空白を削り、空なら undefined', () => {
+    const withTitle = createSessionMeta({
+      id: 'abc',
+      createdAt: CREATED,
+      sampleRate: 16000,
+      title: '  定例  ',
+    })
+    expect(withTitle.title).toBe('定例')
+    const parsed = parseSessionMeta(serializeSessionMeta(withTitle))
+    expect(parsed?.title).toBe('定例')
+    expect(
+      parseSessionMeta(JSON.stringify({ ...meta, title: '   ' }))?.title,
+    ).toBeUndefined()
+    expect(
+      parseSessionMeta(JSON.stringify({ ...meta, title: 5 }))?.title,
+    ).toBeUndefined()
+    // title の無い従来の meta.json もそのまま読める
+    expect(parseSessionMeta(serializeSessionMeta(meta))?.title).toBeUndefined()
   })
 
   it('任意項目が欠けていても既定値で補う', () => {
