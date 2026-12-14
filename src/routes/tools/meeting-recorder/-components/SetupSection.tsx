@@ -21,6 +21,8 @@ type Props = {
   phase: SetupPhase
   sampleRate: RecordingSampleRate
   onSampleRateChange: (rate: RecordingSampleRate) => void
+  title: string
+  onTitleChange: (title: string) => void
   micOptions: MicOptions
   micDevices: Array<{ deviceId: string; label: string }>
   onMicOptionsChange: (next: MicOptions) => void
@@ -44,6 +46,8 @@ export function SetupSection({
   phase,
   sampleRate,
   onSampleRateChange,
+  title,
+  onTitleChange,
   micOptions,
   micDevices,
   onMicOptionsChange,
@@ -102,6 +106,24 @@ export function SetupSection({
           </span>
         </label>
       </div>
+
+      <label className="mt-5 block space-y-1">
+        <span className={labelClass}>
+          タイトル（ファイル名に使います・任意）
+        </span>
+        <input
+          type="text"
+          className={fieldClass}
+          value={title}
+          maxLength={100}
+          placeholder="例: 週次定例"
+          disabled={phase === 'starting'}
+          onChange={(event) => onTitleChange(event.target.value)}
+        />
+        <span className="block text-xs text-gray-500 dark:text-gray-400">
+          共有したタブの名前はブラウザから取得できないので、必要ならここで付けます。録音後も書き出し欄から変更できます。
+        </span>
+      </label>
 
       <div className="mt-5 flex flex-wrap items-center gap-2">
         {prepared ? (

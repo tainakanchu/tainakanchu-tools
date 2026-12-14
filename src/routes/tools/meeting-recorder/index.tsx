@@ -18,6 +18,7 @@ import {
   listSessions,
   requestPersistence,
   storageInfo,
+  updateSessionTitle,
 } from './-lib/sessions'
 import { checkSupport } from './-lib/support'
 import { errorClass } from './-lib/styles'
@@ -59,6 +60,7 @@ function MeetingRecorderPage() {
     mic: null,
     system: null,
   })
+  const [title, setTitle] = useState('')
   const [sourceLabel, setSourceLabel] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [displayEnded, setDisplayEnded] = useState(false)
@@ -227,6 +229,7 @@ function MeetingRecorderPage() {
         {
           micLabel: micRef.current?.getAudioTracks()[0]?.label || undefined,
           sourceLabel: sourceLabel ?? undefined,
+          title,
         },
         {
           onStats: setSaved,
@@ -240,6 +243,7 @@ function MeetingRecorderPage() {
       recorderRef.current = recorder
       setSaved({ durationSamples: 0, bytes: 0 })
       setStartedAt(Date.now())
+      setTitle('')
       setPhase('recording')
       void refreshSessions()
     } catch (e) {
@@ -278,6 +282,11 @@ function MeetingRecorderPage() {
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
+    await refreshSessions()
+  }
+
+  const handleSaveTitle = async (id: string, nextTitle: string) => {
+    await updateSessionTitle(id, nextTitle)
     await refreshSessions()
   }
 
@@ -353,6 +362,8 @@ function MeetingRecorderPage() {
               phase={phase}
               sampleRate={sampleRate}
               onSampleRateChange={setSampleRate}
+              title={title}
+              onTitleChange={setTitle}
               micOptions={micOptions}
               micDevices={micDevices}
               onMicOptionsChange={(next) => void handleMicOptionsChange(next)}
@@ -377,6 +388,7 @@ function MeetingRecorderPage() {
             onOpenChange={setOpenSessionId}
             onRefresh={() => void refreshSessions()}
             onDelete={(id) => void handleDelete(id)}
+            onSaveTitle={handleSaveTitle}
           />
         </div>
       )}

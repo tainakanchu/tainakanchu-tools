@@ -235,3 +235,56 @@ export function estimateOutputBytes(params: {
   }
   return Math.round((params.bitrate / 8) * params.seconds)
 }
+
+/** 書き出し設定（次回以降も使い回すために保存するもの） */
+export type ExportPrefs = {
+  mode: ExportMode
+  format: ExportFormat
+  bitrate: number
+}
+
+export function defaultExportPrefs(): ExportPrefs {
+  return {
+    mode: DEFAULT_EXPORT_MODE,
+    format: DEFAULT_EXPORT_FORMAT,
+    bitrate: defaultBitrate(
+      DEFAULT_EXPORT_FORMAT,
+      outputChannels(DEFAULT_EXPORT_MODE),
+    ),
+  }
+}
+
+export function serializeExportPrefs(prefs: ExportPrefs): string {
+  return JSON.stringify(prefs)
+}
+
+/**
+ * 保存された設定（JSON 文字列）を読む。null・壊れた JSON・未知の値は
+ * 項目ごとに既定値へ戻す。ビットレートはモード・形式に合う候補だけ通す。
+ */
+export function parseExportPrefs(text: string | null): ExportPrefs {
+  const fallback = defaultExportPrefs()
+  if (text === null) return fallback
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    return fallback
+  }
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return fallback
+  }
+  const record: Record<string, unknown> = Object.fromEntries(
+    Object.entries(raw),
+  )
+  const mode =
+    EXPORT_MODES.find((m) => m.id === record.mode)?.id ?? fallback.mode
+  const format =
+    EXPORT_FORMATS.find((f) => f.id === record.format)?.id ?? fallback.format
+  const bitrate = normalizeBitrate(
+    format,
+    outputChannels(mode),
+    typeof record.bitrate === 'number' ? record.bitrate : Number.NaN,
+  )
+  return { mode, format, bitrate }
+}
