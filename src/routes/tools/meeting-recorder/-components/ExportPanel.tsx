@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Download, X } from 'lucide-react'
+import { Download, Save, X } from 'lucide-react'
 import {
   DEFAULT_EXPORT_FORMAT,
-  DEFAULT_EXPORT_MODE,
   EXPORT_FORMATS,
   EXPORT_MODES,
   bitrateOptions,
@@ -22,6 +21,7 @@ import {
   probeCodecSupport,
   startExport,
 } from '../-lib/export-client'
+import { loadExportPrefs, saveExportPrefs } from '../-lib/export-prefs-storage'
 import { clearExportTemp } from '../-lib/sessions'
 import {
   errorClass,
@@ -40,19 +40,22 @@ import type { ExportJob, ExportResult } from '../-lib/export-client'
 type Props = {
   meta: SessionMeta
   durationSeconds: number
+  /** タイトルを meta.json へ保存する（録音中のセッションには使わない） */
+  onSaveTitle: (title: string) => Promise<void>
 }
 
 const radioClass = 'h-4 w-4 accent-cyan-600 dark:accent-cyan-400'
 
-export function ExportPanel({ meta, durationSeconds }: Props) {
-  const [mode, setMode] = useState<ExportMode>(DEFAULT_EXPORT_MODE)
-  const [format, setFormat] = useState<ExportFormat>(DEFAULT_EXPORT_FORMAT)
-  const channels = outputChannels(mode)
-  const [bitrateChoice, setBitrateChoice] = useState(() =>
-    defaultBitrate(DEFAULT_EXPORT_FORMAT, outputChannels(DEFAULT_EXPORT_MODE)),
-  )
-  // モードや形式を変えると候補が変わるので、候補外なら既定値として扱う
-  const bitrate = normalizeBitrate(format, channels, bitrateChoice)
+export function ExportPanel({ meta, durationSeconds, onSaveTitle }: Props) {
+  // 保存済みの設定で始める（全セッションの書き出し欄で共通）
+  const [prefs] = useState(loadExportPrefs)
+  const [mode, setMode] = useState<ExportMode>(prefs.mode)
+  // AAC が使えない環境では、保存値は残したまま画面上だけ既定の形式にする
+  const [savedFormat, setSavedFormat] = useState<ExportFormat>(prefs.format)
+  const [bitrateChoice, setBitrateChoice] = useState(prefs.bitrate)
+  const [titleDraft, setTitleDraft] = useState(meta.title ?? '')
+  const [titleSaving, setTitleSaving] = useState(false)
+  const [titleError, setTitleError] = useState<string | null>(null)
   const [aacSupported, setAacSupported] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -76,9 +79,15 @@ export function ExportPanel({ meta, durationSeconds }: Props) {
   useEffect(() => () => jobRef.current?.cancel(), [])
 
   const formats = EXPORT_FORMATS.filter((f) => f.id !== 'aac' || aacSupported)
+  const format: ExportFormat = formats.some((f) => f.id === savedFormat)
+    ? savedFormat
+    : DEFAULT_EXPORT_FORMAT
+  const channels = outputChannels(mode)
+  // モードや形式を変えると候補が変わるので、候補外なら既定値として扱う
+  const bitrate = normalizeBitrate(format, channels, bitrateChoice)
   const running = progress !== null
   const targets = exportTargets(
-    fileBaseName(new Date(meta.createdAt)),
+    fileBaseName(new Date(meta.createdAt), titleDraft),
     mode,
     format,
   )
@@ -89,6 +98,31 @@ export function ExportPanel({ meta, durationSeconds }: Props) {
     seconds: durationSeconds,
     sampleRate: meta.sampleRate,
   })
+
+  const persist = (next: { mode: ExportMode; format: ExportFormat }) => {
+    saveExportPrefs({
+      ...next,
+      bitrate: normalizeBitrate(
+        next.format,
+        outputChannels(next.mode),
+        bitrateChoice,
+      ),
+    })
+  }
+
+  const titleDirty = titleDraft.trim() !== (meta.title ?? '')
+
+  const saveTitle = async () => {
+    setTitleError(null)
+    setTitleSaving(true)
+    try {
+      await onSaveTitle(titleDraft)
+    } catch (e) {
+      setTitleError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setTitleSaving(false)
+    }
+  }
 
   const run = async () => {
     setError(null)
@@ -133,6 +167,38 @@ export function ExportPanel({ meta, durationSeconds }: Props) {
 
   return (
     <div className="space-y-4 rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-950">
+      <div className="space-y-1">
+        <label htmlFor={`title-${meta.id}`} className={labelClass}>
+          タイトル（ファイル名に使います・任意）
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <input
+            id={`title-${meta.id}`}
+            type="text"
+            className={`${fieldClass} min-w-0 flex-1`}
+            value={titleDraft}
+            maxLength={100}
+            placeholder="例: 週次定例"
+            disabled={running || titleSaving}
+            onChange={(event) => setTitleDraft(event.target.value)}
+          />
+          <button
+            type="button"
+            className={subtleButtonClass}
+            onClick={() => void saveTitle()}
+            disabled={running || titleSaving || !titleDirty}
+          >
+            <Save size={14} aria-hidden />
+            保存
+          </button>
+        </div>
+        {titleError && (
+          <p role="alert" className={errorClass}>
+            {titleError}
+          </p>
+        )}
+      </div>
+
       <fieldset className="space-y-2">
         <legend className={labelClass}>書き出し方</legend>
         {EXPORT_MODES.map((option) => (
@@ -143,7 +209,10 @@ export function ExportPanel({ meta, durationSeconds }: Props) {
               className={`${radioClass} mt-0.5`}
               checked={mode === option.id}
               disabled={running}
-              onChange={() => setMode(option.id)}
+              onChange={() => {
+                setMode(option.id)
+                persist({ mode: option.id, format })
+              }}
             />
             <span>
               <span className="font-medium text-gray-800 dark:text-gray-100">
@@ -168,7 +237,10 @@ export function ExportPanel({ meta, durationSeconds }: Props) {
                 className={`${radioClass} mt-0.5`}
                 checked={format === option.id}
                 disabled={running}
-                onChange={() => setFormat(option.id)}
+                onChange={() => {
+                  setSavedFormat(option.id)
+                  persist({ mode, format: option.id })
+                }}
               />
               <span>
                 <span className="text-gray-800 dark:text-gray-100">
@@ -193,7 +265,11 @@ export function ExportPanel({ meta, durationSeconds }: Props) {
               className={fieldClass}
               value={bitrate}
               disabled={running}
-              onChange={(event) => setBitrateChoice(Number(event.target.value))}
+              onChange={(event) => {
+                const value = Number(event.target.value)
+                setBitrateChoice(value)
+                saveExportPrefs({ mode, format, bitrate: value })
+              }}
             >
               {bitrateOptions(format, channels).map((value) => (
                 <option key={value} value={value}>

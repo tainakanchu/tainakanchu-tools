@@ -10,6 +10,7 @@ import {
   sectionTitleClass,
   subtleButtonClass,
 } from '../-lib/styles'
+import { ExportAll } from './ExportAll'
 import { ExportPanel } from './ExportPanel'
 import type { SessionSummary, StorageInfo } from '../-lib/sessions'
 
@@ -21,6 +22,7 @@ type Props = {
   onOpenChange: (id: string | null) => void
   onRefresh: () => void
   onDelete: (id: string) => void
+  onSaveTitle: (id: string, title: string) => Promise<void>
 }
 
 const STATE_BADGES: Record<
@@ -65,6 +67,7 @@ export function SessionsSection({
   onOpenChange,
   onRefresh,
   onDelete,
+  onSaveTitle,
 }: Props) {
   const [confirmId, setConfirmId] = useState<string | null>(null)
 
@@ -91,6 +94,10 @@ export function SessionsSection({
         )}
       </p>
 
+      {sessions !== null && sessions.length > 0 && (
+        <ExportAll sessions={sessions} />
+      )}
+
       {sessions === null ? (
         <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">
           読み込み中…
@@ -116,9 +123,22 @@ export function SessionsSection({
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-100">
-                      {session.meta
-                        ? dateFormatter.format(new Date(session.meta.createdAt))
-                        : session.id}
+                      {session.meta?.title && (
+                        <span className="break-all">{session.meta.title}</span>
+                      )}
+                      <span
+                        className={
+                          session.meta?.title
+                            ? 'text-xs font-normal text-gray-500 dark:text-gray-400'
+                            : undefined
+                        }
+                      >
+                        {session.meta
+                          ? dateFormatter.format(
+                              new Date(session.meta.createdAt),
+                            )
+                          : session.id}
+                      </span>
                       <span
                         className={`rounded-full border px-2 py-0.5 text-xs font-medium ${badge.className}`}
                       >
@@ -188,6 +208,7 @@ export function SessionsSection({
                     <ExportPanel
                       meta={session.meta}
                       durationSeconds={session.durationSeconds}
+                      onSaveTitle={(title) => onSaveTitle(session.id, title)}
                     />
                   </div>
                 )}

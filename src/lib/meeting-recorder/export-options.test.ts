@@ -5,6 +5,7 @@ import {
   EXPORT_FORMATS,
   bitrateOptions,
   defaultBitrate,
+  defaultExportPrefs,
   estimateOutputBytes,
   exportFormatInfo,
   exportTargets,
@@ -12,6 +13,8 @@ import {
   normalizeBitrate,
   numberedFileName,
   outputChannels,
+  parseExportPrefs,
+  serializeExportPrefs,
 } from './export-options'
 
 describe('既定値', () => {
@@ -142,5 +145,50 @@ describe('補助', () => {
         sampleRate: 48000,
       }),
     ).toBe(28_800_000)
+  })
+})
+
+describe('parseExportPrefs', () => {
+  it('保存が無い・壊れているときは既定値', () => {
+    const defaults = defaultExportPrefs()
+    expect(parseExportPrefs(null)).toEqual(defaults)
+    expect(parseExportPrefs('not json')).toEqual(defaults)
+    expect(parseExportPrefs('[1]')).toEqual(defaults)
+    expect(parseExportPrefs('null')).toEqual(defaults)
+  })
+
+  it('正しい値はそのまま通す', () => {
+    const text = serializeExportPrefs({
+      mode: 'separate',
+      format: 'opus',
+      bitrate: 32000,
+    })
+    expect(parseExportPrefs(text)).toEqual({
+      mode: 'separate',
+      format: 'opus',
+      bitrate: 32000,
+    })
+  })
+
+  it('未知のモード・形式は項目ごとに既定値へ戻す', () => {
+    const parsed = parseExportPrefs(
+      JSON.stringify({ mode: 'quad', format: 'flac', bitrate: 64000 }),
+    )
+    expect(parsed.mode).toBe(DEFAULT_EXPORT_MODE)
+    expect(parsed.format).toBe(DEFAULT_EXPORT_FORMAT)
+    expect(parsed.bitrate).toBe(64000)
+  })
+
+  it('候補外・型違いのビットレートは既定値へ寄せる', () => {
+    expect(
+      parseExportPrefs(
+        JSON.stringify({ mode: 'mix', format: 'mp3', bitrate: 128000 }),
+      ).bitrate,
+    ).toBe(defaultBitrate('mp3', 1))
+    expect(
+      parseExportPrefs(
+        JSON.stringify({ mode: 'stereo', format: 'mp3', bitrate: '96000' }),
+      ).bitrate,
+    ).toBe(defaultBitrate('mp3', 2))
   })
 })

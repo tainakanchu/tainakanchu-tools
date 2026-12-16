@@ -37,16 +37,7 @@ export async function chooseDestinations(
         mode: 'readwrite',
         startIn: 'downloads',
       })
-      const outputs: Array<ExportOutput> = []
-      for (const target of targets) {
-        const fileName = await freeName(dir, target.fileName)
-        const handle = await dir.getFileHandle(fileName, { create: true })
-        outputs.push({
-          target: { ...target, fileName },
-          sink: { kind: 'handle', handle },
-        })
-      }
-      return outputs
+      return await directoryOutputs(dir, targets)
     }
     if (
       targets.length === 1 &&
@@ -82,6 +73,46 @@ export async function chooseDestinations(
     target,
     sink: { kind: 'temp', name: `${Date.now()}-${i}-${target.fileName}` },
   }))
+}
+
+/** フォルダ内に空いている名前でファイルを作り、書き込み先として返す */
+export async function directoryOutputs(
+  dir: FileSystemDirectoryHandle,
+  targets: Array<ExportTarget>,
+): Promise<Array<ExportOutput>> {
+  const outputs: Array<ExportOutput> = []
+  for (const target of targets) {
+    const fileName = await freeName(dir, target.fileName)
+    const handle = await dir.getFileHandle(fileName, { create: true })
+    outputs.push({
+      target: { ...target, fileName },
+      sink: { kind: 'handle', handle },
+    })
+  }
+  return outputs
+}
+
+/**
+ * 一括書き出し用に、保存先フォルダを 1 回だけ選ばせる（ユーザー操作の直後に呼ぶ）。
+ * ピッカーが無いブラウザでは 'download'（セッションごとに一時ファイル経由）、
+ * キャンセルされたら null。
+ */
+export async function chooseBatchDirectory(): Promise<
+  FileSystemDirectoryHandle | 'download' | null
+> {
+  if (!hasDirectoryPicker() || !window.showDirectoryPicker) return 'download'
+  try {
+    return await window.showDirectoryPicker({
+      id: 'meeting-recorder',
+      mode: 'readwrite',
+      startIn: 'downloads',
+    })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return null
+    }
+    throw error
+  }
 }
 
 /** フォルダ内で同名ファイルを上書きしないよう、空いている名前を探す */

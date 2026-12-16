@@ -7,7 +7,9 @@ import {
   META_FILE,
   SESSIONS_DIR,
   durationSecondsFromBytes,
+  normalizeTitle,
   parseSessionMeta,
+  serializeSessionMeta,
   sessionLockName,
   sessionState,
 } from '../../../../lib/meeting-recorder/session'
@@ -123,6 +125,34 @@ export async function deleteSession(id: string): Promise<void> {
   }
   const root = await sessionsRoot(false)
   await root?.removeEntry(id, { recursive: true })
+}
+
+/**
+ * セッションのタイトルを meta.json に書き戻す（空なら削除）。
+ * 録音中は書き込みワーカーが手元の meta を 2 秒ごとに丸ごと書き直すので、
+ * ここで書いても上書きされて消える。ロックが握られているセッションは拒否する。
+ */
+export async function updateSessionTitle(
+  id: string,
+  title: string,
+): Promise<void> {
+  if ((await heldLockNames()).has(sessionLockName(id))) {
+    throw new Error('録音中のセッションのタイトルは変更できません')
+  }
+  const root = await sessionsRoot(false)
+  if (!root) throw new Error('セッションが見つかりません')
+  const dir = await root.getDirectoryHandle(id)
+  const text = await readText(dir, META_FILE)
+  const meta = text === null ? null : parseSessionMeta(text)
+  if (!meta) throw new Error('メタ情報を読めませんでした')
+  const next: SessionMeta = { ...meta, title: normalizeTitle(title) }
+  const handle = await dir.getFileHandle(META_FILE)
+  const writable = await handle.createWritable()
+  try {
+    await writable.write(serializeSessionMeta(next))
+  } finally {
+    await writable.close()
+  }
 }
 
 /** ダウンロード用の一時ファイルを片付ける（失敗しても困らないので握りつぶす） */

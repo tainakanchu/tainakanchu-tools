@@ -162,6 +162,15 @@ export const TOOL_META: ReadonlyArray<ToolMeta> = [
     category: 'event',
   },
   {
+    slug: 'sine-wave',
+    name: 'サイン波ジェネレーター',
+    description:
+      '指定した周波数のサイン波をブラウザで鳴らす。スピーカーチェックや音響調整に。',
+    path: '/tools/sine-wave',
+    ogImagePath: '/assets/og/sine-wave.png',
+    category: 'event',
+  },
+  {
     slug: 'setlist-card',
     name: 'セトリ画像メーカー',
     description:
@@ -220,6 +229,7 @@ const ORDER_BY_CATEGORY: Record<ToolCategoryId, ReadonlyArray<string>> = {
   event: [
     'timetable',
     'drum-roll',
+    'sine-wave',
     'setlist-card',
     'traktor-mapping',
     'online-roulette',

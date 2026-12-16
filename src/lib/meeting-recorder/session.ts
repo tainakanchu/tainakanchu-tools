@@ -38,6 +38,8 @@ export type SessionMeta = {
   /** 取得したマイク・共有元の表示名（分かれば） */
   micLabel?: string
   sourceLabel?: string
+  /** ユーザーが付けたタイトル（書き出しファイル名に使う）。共有タブの名前はブラウザから取れないので手入力 */
+  title?: string
 }
 
 export const CHANNEL_LABELS: [string, string] = ['マイク', '相手']
@@ -62,9 +64,34 @@ export function createSessionId(date: Date, random: () => number): string {
   return `${localStamp(date, true)}-${suffix}`
 }
 
-/** 書き出しファイルのベース名（例: meeting-20261020-1430） */
-export function fileBaseName(createdAt: Date): string {
-  return `meeting-${localStamp(createdAt, false)}`
+/** ファイル名に入れるタイトルの最大長（コードポイント数） */
+const MAX_FILE_NAME_PART = 60
+
+/**
+ * ユーザー入力をファイル名の一部として安全な文字列にする。
+ * Windows / macOS で使えない文字（\ / : * ? " < > | と制御文字）は '_' に置き換え、
+ * 空白は 1 つにまとめて前後を削り、末尾のドットと空白も落とす。日本語はそのまま残す。
+ */
+export function sanitizeFileNamePart(input: string): string {
+  const cleaned = input
+    .replace(/\s+/g, ' ')
+    .replace(/[\\/:*?"<>|\p{Cc}]/gu, '_')
+    .trim()
+  return Array.from(cleaned)
+    .slice(0, MAX_FILE_NAME_PART)
+    .join('')
+    .replace(/[. ]+$/, '')
+    .trim()
+}
+
+/**
+ * 書き出しファイルのベース名。
+ * 例: meeting-20261020-1430 / 定例会議-20261020-1430（タイトルがあるとき）
+ */
+export function fileBaseName(createdAt: Date, title?: string): string {
+  const stamp = localStamp(createdAt, false)
+  const part = title ? sanitizeFileNamePart(title) : ''
+  return `${part || 'meeting'}-${stamp}`
 }
 
 export function createSessionMeta(params: {
@@ -73,6 +100,7 @@ export function createSessionMeta(params: {
   sampleRate: number
   micLabel?: string
   sourceLabel?: string
+  title?: string
 }): SessionMeta {
   const iso = params.createdAt.toISOString()
   return {
@@ -87,6 +115,7 @@ export function createSessionMeta(params: {
     durationSamples: 0,
     micLabel: params.micLabel,
     sourceLabel: params.sourceLabel,
+    title: normalizeTitle(params.title),
   }
 }
 
@@ -99,6 +128,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const optionalString = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined
+
+/** 前後の空白を削り、空なら undefined（meta.json に空のタイトルを残さない） */
+export function normalizeTitle(value: unknown): string | undefined {
+  const text = optionalString(value)?.trim()
+  return text ? text : undefined
+}
 
 /** 壊れた / 未知の形式の meta.json は null（一覧では「メタ情報なし」扱い） */
 export function parseSessionMeta(text: string): SessionMeta | null {
@@ -136,6 +171,7 @@ export function parseSessionMeta(text: string): SessionMeta | null {
         : 0,
     micLabel: optionalString(raw.micLabel),
     sourceLabel: optionalString(raw.sourceLabel),
+    title: normalizeTitle(raw.title),
   }
 }
 

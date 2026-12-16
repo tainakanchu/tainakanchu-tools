@@ -119,7 +119,7 @@ export class Recorder {
 
   static async start(
     graph: CaptureGraph,
-    labels: { micLabel?: string; sourceLabel?: string },
+    labels: { micLabel?: string; sourceLabel?: string; title?: string },
     callbacks: RecorderCallbacks,
   ): Promise<Recorder> {
     const now = new Date()
