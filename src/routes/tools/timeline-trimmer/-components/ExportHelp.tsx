@@ -22,6 +22,10 @@ export function ExportHelp() {
           </dd>
         </div>
       </dl>
+      <p className="mt-2">
+        スマホに保存したファイルは、このページでそのまま選べます。iPhone
+        は「ファイル」アプリに保存してから選んでください。
+      </p>
       <p className="mt-2 text-xs">
         メニュー名は OS やアプリの版で変わることがあります。
       </p>

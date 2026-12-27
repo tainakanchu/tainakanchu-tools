@@ -52,6 +52,17 @@ function defaultPeriod({ lastDay }: LoadSummary): Period {
 const hasFiles = (event: DragEvent) =>
   event.dataTransfer?.types.includes('Files') ?? false
 
+/**
+ * スマホのファイル選択は拡張子でなく MIME で絞り込み、.json が text/plain や
+ * application/octet-stream として届く保存先（Google ドライブなど）では灰色に
+ * なって選べない。広めに受けて、違うファイルは読み込み時に弾く
+ */
+const ACCEPT =
+  '.json,application/json,text/json,text/plain,application/octet-stream'
+
+/** 使うメモリは実測でファイルの 3〜4 倍。これを超えるとスマホでは厳しい */
+const LARGE_FILE_BYTES = 200 * 1024 * 1024
+
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : '処理に失敗しました'
 
@@ -59,7 +70,7 @@ function TimelineTrimmerPage() {
   const [client] = useState(() => new TrimmerClient())
   const inputRef = useRef<HTMLInputElement>(null)
   const seqRef = useRef(0)
-  const [loadingName, setLoadingName] = useState<string | null>(null)
+  const [loading, setLoading] = useState<File | null>(null)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [period, setPeriod] = useState<Period>({ from: '', to: '' })
@@ -80,7 +91,7 @@ function TimelineTrimmerPage() {
       setError(null)
       setLoaded(null)
       setTrimmed(null)
-      setLoadingName(file.name)
+      setLoading(file)
       try {
         const summary = await client.load(file)
         if (seq !== seqRef.current) return
@@ -91,7 +102,7 @@ function TimelineTrimmerPage() {
         if (seq !== seqRef.current || cause instanceof SupersededError) return
         setError(errorMessage(cause))
       }
-      setLoadingName(null)
+      setLoading(null)
     },
     [client],
   )
@@ -180,7 +191,7 @@ function TimelineTrimmerPage() {
       <input
         ref={inputRef}
         type="file"
-        accept=".json,application/json"
+        accept={ACCEPT}
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0]
@@ -223,21 +234,29 @@ function TimelineTrimmerPage() {
         <button
           type="button"
           onClick={pickFile}
-          disabled={loadingName !== null}
+          disabled={loading !== null}
           className={`rounded-2xl border-2 border-dashed px-5 py-10 text-center transition hover:border-cyan-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500 ${dragging ? 'border-cyan-500 bg-cyan-50 dark:border-cyan-400 dark:bg-cyan-950/50' : 'border-gray-300 dark:border-gray-700'}`}
         >
-          {loadingName === null ? (
+          {loading === null ? (
             <>
               <span className="block font-bold">
                 タイムラインの JSON を選ぶ
               </span>
-              <span className={`mt-1 block ${muted}`}>
+              <span className={`mt-1 block pointer-coarse:hidden ${muted}`}>
                 ここにドロップしても読み込めます
+              </span>
+              <span className={`mt-1 hidden pointer-coarse:block ${muted}`}>
+                スマホに保存した書き出しファイルをそのまま選べます
               </span>
             </>
           ) : (
             <span role="status" className="block break-all">
-              {loadingName} を読み込み中…
+              {loading.name}（{formatBytes(loading.size)}）を読み込み中…
+              {loading.size > LARGE_FILE_BYTES ? (
+                <span className={`mt-1 hidden pointer-coarse:block ${muted}`}>
+                  サイズが大きいため、途中でページが再読み込みされることがあります。その場合はパソコンで開いてください。
+                </span>
+              ) : null}
             </span>
           )}
         </button>
@@ -263,7 +282,7 @@ function TimelineTrimmerPage() {
           <fieldset className="flex flex-col gap-2 text-sm">
             <legend className="sr-only">オプション</legend>
             {showRawOption ? (
-              <label className="flex items-center gap-2">
+              <label className="flex items-center gap-2 pointer-coarse:py-2">
                 <input
                   type="checkbox"
                   className="accent-cyan-600"
@@ -273,7 +292,7 @@ function TimelineTrimmerPage() {
                 Wi-Fi スキャンなどの生データも含める
               </label>
             ) : null}
-            <label className="flex items-center gap-2">
+            <label className="flex items-center gap-2 pointer-coarse:py-2">
               <input
                 type="checkbox"
                 className="accent-cyan-600"

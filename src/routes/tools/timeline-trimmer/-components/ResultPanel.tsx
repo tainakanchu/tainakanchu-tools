@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { formatBytes, formatCount } from '../-lib/format'
 import type { RecordKind } from '../-lib/timeline'
 import type { TrimResult } from '../-lib/trimmerClient'
@@ -24,11 +24,27 @@ type Props = {
   result: Trimmed | null
 }
 
-function download({ blob, from, to }: Trimmed) {
+const fileName = ({ from, to }: Trimmed) => `timeline_${from}_${to}.json`
+
+/**
+ * スマホで、ファイルとして共有できそうなときだけ共有シートに渡す File を返す。
+ * パソコンでは保存かコピーのほうが期待どおりなので出さない
+ */
+function shareFile(result: Trimmed): File | null {
+  if (!window.matchMedia('(pointer: coarse)').matches) return null
+  if (typeof navigator.canShare !== 'function') return null
+  const file = new File([result.blob], fileName(result), {
+    type: 'application/json',
+  })
+  return navigator.canShare({ files: [file] }) ? file : null
+}
+
+function download(result: Trimmed) {
+  const { blob } = result
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
-  anchor.download = `timeline_${from}_${to}.json`
+  anchor.download = fileName(result)
   anchor.click()
   // すぐ解放すると保存が始まらないブラウザがある
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
@@ -41,12 +57,20 @@ async function copy({ blob }: Trimmed) {
 }
 
 export function ResultPanel({ summary, fileSize, result }: Props) {
-  // どの結果に対するコピーかを覚えて、条件を変えたら表示が消えるようにする
-  const [copied, setCopied] = useState<{ blob: Blob; ok: boolean } | null>(null)
+  // どの結果に対する知らせかを覚えて、条件を変えたら表示が消えるようにする
+  const [notice, setNotice] = useState<{
+    blob: Blob
+    ok: boolean
+    text: string
+  } | null>(null)
   const empty =
     result !== null && result.stats.total === 0 && result.stats.rawSignals === 0
   const ready = result !== null && !empty
   const isRecords = summary.format === 'takeout-records'
+  const sharable = useMemo(
+    () => (result && ready ? shareFile(result) : null),
+    [result, ready],
+  )
 
   return (
     <section aria-labelledby="result-heading" className={card}>
@@ -127,25 +151,53 @@ export function ResultPanel({ summary, fileSize, result }: Props) {
             if (!result) return
             const { blob } = result
             copy(result).then(
-              () => setCopied({ blob, ok: true }),
-              () => setCopied({ blob, ok: false }),
+              () => setNotice({ blob, ok: true, text: 'コピーしました。' }),
+              () =>
+                setNotice({
+                  blob,
+                  ok: false,
+                  text: 'コピーできませんでした。「JSON を保存」を使ってください。',
+                }),
             )
           }}
         >
           コピー
         </button>
+        {sharable ? (
+          <button
+            type="button"
+            className={secondaryButton}
+            onClick={() => {
+              if (!result) return
+              const { blob } = result
+              navigator.share({ files: [sharable] }).catch((e: unknown) => {
+                // 共有シートを閉じただけ
+                if (e instanceof DOMException && e.name === 'AbortError') return
+                // canShare が通っても JSON の共有は断るブラウザがある
+                download(result)
+                setNotice({
+                  blob,
+                  ok: true,
+                  text: '共有できなかったので、JSON を保存しました。',
+                })
+              })
+            }}
+          >
+            共有
+          </button>
+        ) : null}
       </div>
       <p role="status" className="mt-2 text-sm">
-        {result && copied?.blob === result.blob ? (
-          copied.ok ? (
-            <span className="text-emerald-700 dark:text-emerald-400">
-              コピーしました。
-            </span>
-          ) : (
-            <span className="text-rose-700 dark:text-rose-400">
-              コピーできませんでした。「JSON を保存」を使ってください。
-            </span>
-          )
+        {result && notice?.blob === result.blob ? (
+          <span
+            className={
+              notice.ok
+                ? 'text-emerald-700 dark:text-emerald-400'
+                : 'text-rose-700 dark:text-rose-400'
+            }
+          >
+            {notice.text}
+          </span>
         ) : null}
       </p>
     </section>
