@@ -57,15 +57,6 @@
   - 地図は MapLibre + OpenFreeMap（API キー不要）
   - データの正本は `src/data/taiwan/*.json`。`pnpm taiwan:validate` で検証、`pnpm taiwan:build-data` で `public/data/taiwan/` に配信用 JSON を生成（dev / build が自動実行）
 
-- **Googleタイムライン切り出し**  
-  Google マップのタイムラインから書き出した全期間の JSON を、旅行の日程など必要な期間だけに絞って保存できるツール。  
-  URL: `/tools/timeline-trimmer`
-  - ファイルはブラウザの中（Web Worker）だけで処理し、外部には送信しない
-  - 年 → 月 → 日付の順に期間を絞り、書き出し後のサイズと件数を見ながら調整
-  - Android / iPhone の端末書き出しと、旧 Google Takeout（Records.json・Semantic Location History）に対応。出力は入力と同じ形式
-  - 日付は記録に含まれる現地時刻で判定（海外旅行でも日がずれにくい）
-  - よく行く場所（自宅・職場の座標）の一覧と Wi-Fi スキャンなどの生データは既定で除外し、自宅・職場の滞在が残る場合は件数つきで注意を表示
-
 ### デスク
 
 - **原寸レイアウトメーカー**  
@@ -98,6 +89,15 @@
   - 形式は MP3 (.mp3、既定) / Opus (.ogg) / AAC-LC (.m4a、ブラウザが対応している場合のみ) / WAV。Worker で実時間よりずっと速く変換
   - MP3 が既定なのは NotebookLM が Ogg Opus を読み込めないため（確認済み）。MP3 はブラウザに符号化器が無いので、LAME の WASM 版（[`@mediabunny/mp3-encoder`](https://www.npmjs.com/package/@mediabunny/mp3-encoder)、LGPL）で符号化する
   - デスクトップ版 Chrome / Edge 専用（Firefox / Safari は画面共有の音声を取得できない）
+
+- **Googleタイムライン切り出し**  
+  Google マップのタイムラインから書き出した全期間の JSON を、年・月・日付で必要な期間だけに絞って保存できるツール。  
+  URL: `/tools/timeline-trimmer`
+  - ファイルはブラウザの中（Web Worker）だけで処理し、外部には送信しない
+  - 年 → 月 → 日付の順に期間を絞り、書き出し後のサイズと件数を見ながら調整
+  - Android / iPhone の端末書き出しと、旧 Google Takeout（Records.json・Semantic Location History）に対応。出力は入力と同じ形式
+  - 日付は記録に含まれる現地時刻で判定（時差のある場所の記録でも日がずれにくい）
+  - よく行く場所（自宅・職場の座標）の一覧と Wi-Fi スキャンなどの生データは既定で除外し、自宅・職場の滞在が残る場合は件数つきで注意を表示
 
 - **画像拡大**（外部）  
   ドラッグ&ドロップで画像をピクセルパーフェクトに整数倍拡大し、指定サイズで印刷したときの DPI も確認できるツール。  

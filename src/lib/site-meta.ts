@@ -113,15 +113,6 @@ export const TOOL_META: ReadonlyArray<ToolMeta> = [
     category: 'travel',
     pwa: { shortName: '台湾マップ' },
   },
-  {
-    slug: 'timeline-trimmer',
-    name: 'Googleタイムライン切り出し',
-    description:
-      'Google マップのタイムラインから書き出した全期間の JSON を、旅行の日程など必要な期間だけに絞って保存できるブラウザ完結ツール。',
-    path: '/tools/timeline-trimmer',
-    ogImagePath: '/assets/og/timeline-trimmer.png',
-    category: 'travel',
-  },
   // デスク
   {
     slug: 'actual-size-layout',
@@ -148,6 +139,15 @@ export const TOOL_META: ReadonlyArray<ToolMeta> = [
       'イヤホン使用中でも、Web会議の相手の音声（タブ / システム音声）と自分のマイクを左右別チャンネルで録音。文字起こし向けに MP3 / Opus などで軽量に書き出せるブラウザ完結ツール。',
     path: '/tools/meeting-recorder',
     ogImagePath: '/assets/og/meeting-recorder.png',
+    category: 'desk',
+  },
+  {
+    slug: 'timeline-trimmer',
+    name: 'Googleタイムライン切り出し',
+    description:
+      'Google マップのタイムラインから書き出した全期間の JSON を、年・月・日付で必要な期間だけに絞って保存できるブラウザ完結ツール。',
+    path: '/tools/timeline-trimmer',
+    ogImagePath: '/assets/og/timeline-trimmer.png',
     category: 'desk',
   },
   // イベント
@@ -228,17 +228,12 @@ export type CatalogItem =
 
 /** カテゴリ内の表示順（slug） */
 const ORDER_BY_CATEGORY: Record<ToolCategoryId, ReadonlyArray<string>> = {
-  travel: [
-    'trip-scheduler',
-    'trip-notes',
-    'taiwan-arrival-card',
-    'taiwan-map',
-    'timeline-trimmer',
-  ],
+  travel: ['trip-scheduler', 'trip-notes', 'taiwan-arrival-card', 'taiwan-map'],
   desk: [
     'actual-size-layout',
     'risograph',
     'meeting-recorder',
+    'timeline-trimmer',
     'magnify-image',
   ],
   event: [

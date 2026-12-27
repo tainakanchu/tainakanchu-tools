@@ -104,7 +104,7 @@ export function ResultPanel({ summary, fileSize, result }: Props) {
           {result.stats.homeOrWork > 0 ? (
             <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
               自宅・職場の滞在が {formatCount(result.stats.homeOrWork)}
-              件含まれます。渡したくない場合は出発日・帰宅日を外してください。
+              件含まれます。人に渡す前に確認してください。
             </p>
           ) : null}
         </>
