@@ -57,6 +57,15 @@
   - 地図は MapLibre + OpenFreeMap（API キー不要）
   - データの正本は `src/data/taiwan/*.json`。`pnpm taiwan:validate` で検証、`pnpm taiwan:build-data` で `public/data/taiwan/` に配信用 JSON を生成（dev / build が自動実行）
 
+- **Googleタイムライン切り出し**  
+  Google マップのタイムラインから書き出した全期間の JSON を、旅行の日程など必要な期間だけに絞って保存できるツール。  
+  URL: `/tools/timeline-trimmer`
+  - ファイルはブラウザの中（Web Worker）だけで処理し、外部には送信しない
+  - 年 → 月 → 日付の順に期間を絞り、書き出し後のサイズと件数を見ながら調整
+  - Android / iPhone の端末書き出しと、旧 Google Takeout（Records.json・Semantic Location History）に対応。出力は入力と同じ形式
+  - 日付は記録に含まれる現地時刻で判定（海外旅行でも日がずれにくい）
+  - よく行く場所（自宅・職場の座標）の一覧と Wi-Fi スキャンなどの生データは既定で除外し、自宅・職場の滞在が残る場合は件数つきで注意を表示
+
 ### デスク
 
 - **原寸レイアウトメーカー**  

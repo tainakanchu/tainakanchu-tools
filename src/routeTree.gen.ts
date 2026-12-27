@@ -19,6 +19,7 @@ import { Route as ToolsSetlistCardIndexRouteImport } from './routes/tools/setlis
 import { Route as ToolsSineWaveIndexRouteImport } from './routes/tools/sine-wave/index'
 import { Route as ToolsTaiwanArrivalCardIndexRouteImport } from './routes/tools/taiwan-arrival-card/index'
 import { Route as ToolsTaiwanMapIndexRouteImport } from './routes/tools/taiwan-map/index'
+import { Route as ToolsTimelineTrimmerIndexRouteImport } from './routes/tools/timeline-trimmer/index'
 import { Route as ToolsTimetableIndexRouteImport } from './routes/tools/timetable/index'
 import { Route as ToolsTraktorMappingIndexRouteImport } from './routes/tools/traktor-mapping/index'
 import { Route as ToolsTripNotesIndexRouteImport } from './routes/tools/trip-notes/index'
@@ -77,6 +78,12 @@ const ToolsTaiwanMapIndexRoute = ToolsTaiwanMapIndexRouteImport.update({
   path: '/tools/taiwan-map/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ToolsTimelineTrimmerIndexRoute =
+  ToolsTimelineTrimmerIndexRouteImport.update({
+    id: '/tools/timeline-trimmer/',
+    path: '/tools/timeline-trimmer/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ToolsTimetableIndexRoute = ToolsTimetableIndexRouteImport.update({
   id: '/tools/timetable/',
   path: '/tools/timetable/',
@@ -110,6 +117,7 @@ export interface FileRoutesByFullPath {
   '/tools/sine-wave/': typeof ToolsSineWaveIndexRoute
   '/tools/taiwan-arrival-card/': typeof ToolsTaiwanArrivalCardIndexRoute
   '/tools/taiwan-map/': typeof ToolsTaiwanMapIndexRoute
+  '/tools/timeline-trimmer/': typeof ToolsTimelineTrimmerIndexRoute
   '/tools/timetable/': typeof ToolsTimetableIndexRoute
   '/tools/traktor-mapping/': typeof ToolsTraktorMappingIndexRoute
   '/tools/trip-notes/': typeof ToolsTripNotesIndexRoute
@@ -126,6 +134,7 @@ export interface FileRoutesByTo {
   '/tools/sine-wave': typeof ToolsSineWaveIndexRoute
   '/tools/taiwan-arrival-card': typeof ToolsTaiwanArrivalCardIndexRoute
   '/tools/taiwan-map': typeof ToolsTaiwanMapIndexRoute
+  '/tools/timeline-trimmer': typeof ToolsTimelineTrimmerIndexRoute
   '/tools/timetable': typeof ToolsTimetableIndexRoute
   '/tools/traktor-mapping': typeof ToolsTraktorMappingIndexRoute
   '/tools/trip-notes': typeof ToolsTripNotesIndexRoute
@@ -143,6 +152,7 @@ export interface FileRoutesById {
   '/tools/sine-wave/': typeof ToolsSineWaveIndexRoute
   '/tools/taiwan-arrival-card/': typeof ToolsTaiwanArrivalCardIndexRoute
   '/tools/taiwan-map/': typeof ToolsTaiwanMapIndexRoute
+  '/tools/timeline-trimmer/': typeof ToolsTimelineTrimmerIndexRoute
   '/tools/timetable/': typeof ToolsTimetableIndexRoute
   '/tools/traktor-mapping/': typeof ToolsTraktorMappingIndexRoute
   '/tools/trip-notes/': typeof ToolsTripNotesIndexRoute
@@ -161,6 +171,7 @@ export interface FileRouteTypes {
     | '/tools/sine-wave/'
     | '/tools/taiwan-arrival-card/'
     | '/tools/taiwan-map/'
+    | '/tools/timeline-trimmer/'
     | '/tools/timetable/'
     | '/tools/traktor-mapping/'
     | '/tools/trip-notes/'
@@ -177,6 +188,7 @@ export interface FileRouteTypes {
     | '/tools/sine-wave'
     | '/tools/taiwan-arrival-card'
     | '/tools/taiwan-map'
+    | '/tools/timeline-trimmer'
     | '/tools/timetable'
     | '/tools/traktor-mapping'
     | '/tools/trip-notes'
@@ -193,6 +205,7 @@ export interface FileRouteTypes {
     | '/tools/sine-wave/'
     | '/tools/taiwan-arrival-card/'
     | '/tools/taiwan-map/'
+    | '/tools/timeline-trimmer/'
     | '/tools/timetable/'
     | '/tools/traktor-mapping/'
     | '/tools/trip-notes/'
@@ -210,6 +223,7 @@ export interface RootRouteChildren {
   ToolsSineWaveIndexRoute: typeof ToolsSineWaveIndexRoute
   ToolsTaiwanArrivalCardIndexRoute: typeof ToolsTaiwanArrivalCardIndexRoute
   ToolsTaiwanMapIndexRoute: typeof ToolsTaiwanMapIndexRoute
+  ToolsTimelineTrimmerIndexRoute: typeof ToolsTimelineTrimmerIndexRoute
   ToolsTimetableIndexRoute: typeof ToolsTimetableIndexRoute
   ToolsTraktorMappingIndexRoute: typeof ToolsTraktorMappingIndexRoute
   ToolsTripNotesIndexRoute: typeof ToolsTripNotesIndexRoute
@@ -288,6 +302,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ToolsTaiwanMapIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools/timeline-trimmer/': {
+      id: '/tools/timeline-trimmer/'
+      path: '/tools/timeline-trimmer'
+      fullPath: '/tools/timeline-trimmer/'
+      preLoaderRoute: typeof ToolsTimelineTrimmerIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tools/timetable/': {
       id: '/tools/timetable/'
       path: '/tools/timetable'
@@ -330,6 +351,7 @@ const rootRouteChildren: RootRouteChildren = {
   ToolsSineWaveIndexRoute: ToolsSineWaveIndexRoute,
   ToolsTaiwanArrivalCardIndexRoute: ToolsTaiwanArrivalCardIndexRoute,
   ToolsTaiwanMapIndexRoute: ToolsTaiwanMapIndexRoute,
+  ToolsTimelineTrimmerIndexRoute: ToolsTimelineTrimmerIndexRoute,
   ToolsTimetableIndexRoute: ToolsTimetableIndexRoute,
   ToolsTraktorMappingIndexRoute: ToolsTraktorMappingIndexRoute,
   ToolsTripNotesIndexRoute: ToolsTripNotesIndexRoute,

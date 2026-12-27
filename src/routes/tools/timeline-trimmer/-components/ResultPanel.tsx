@@ -1,0 +1,153 @@
+import { useState } from 'react'
+import { formatBytes, formatCount } from '../-lib/format'
+import type { RecordKind } from '../-lib/timeline'
+import type { TrimResult } from '../-lib/trimmerClient'
+import type { LoadSummary } from '../-lib/trimmer.worker'
+import type { Period } from './PeriodPicker'
+import { card, muted, primaryButton, secondaryButton } from './styles'
+
+const KIND_LABELS: ReadonlyArray<[RecordKind, string]> = [
+  ['visit', '滞在'],
+  ['activity', '移動'],
+  ['path', '経路'],
+  ['memory', '旅のまとめ'],
+  ['point', '位置の記録'],
+  ['other', 'その他'],
+]
+
+export type Trimmed = TrimResult & Period & { includeRaw: boolean }
+
+type Props = {
+  summary: LoadSummary
+  fileSize: number
+  /** 現在の条件で作り終えたもの。作り直し中は null */
+  result: Trimmed | null
+}
+
+function download({ blob, from, to }: Trimmed) {
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = `timeline_${from}_${to}.json`
+  anchor.click()
+  // すぐ解放すると保存が始まらないブラウザがある
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
+async function copy({ blob }: Trimmed) {
+  // Safari はクリックの直後でないと書き込めないので、await を挟まずに呼ぶ
+  const text = new Blob([blob], { type: 'text/plain' })
+  await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })])
+}
+
+export function ResultPanel({ summary, fileSize, result }: Props) {
+  // どの結果に対するコピーかを覚えて、条件を変えたら表示が消えるようにする
+  const [copied, setCopied] = useState<{ blob: Blob; ok: boolean } | null>(null)
+  const empty =
+    result !== null && result.stats.total === 0 && result.stats.rawSignals === 0
+  const ready = result !== null && !empty
+  const isRecords = summary.format === 'takeout-records'
+
+  return (
+    <section aria-labelledby="result-heading" className={card}>
+      <h2 id="result-heading" className="font-bold">
+        書き出し内容
+      </h2>
+
+      <div aria-live="polite" className="mt-3">
+        {result === null ? (
+          <p className={muted}>作成中…</p>
+        ) : empty ? (
+          <p className={muted}>この期間の記録はありません。</p>
+        ) : (
+          <>
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              {KIND_LABELS.filter(
+                ([kind]) => result.stats.byKind[kind] > 0,
+              ).map(([kind, label]) => (
+                <li key={kind}>
+                  {label} {formatCount(result.stats.byKind[kind])}件
+                </li>
+              ))}
+              {result.stats.rawSignals > 0 ? (
+                <li>生データ {formatCount(result.stats.rawSignals)}件</li>
+              ) : null}
+            </ul>
+            <p className="mt-2 text-sm">
+              {formatBytes(fileSize)} →{' '}
+              <strong>{formatBytes(result.blob.size)}</strong>
+            </p>
+            {result.stats.crossing > 0 ? (
+              <p className={`mt-1 ${muted}`}>
+                期間の外にまたがる記録 {formatCount(result.stats.crossing)}
+                件は、そのまま含まれます。
+              </p>
+            ) : null}
+          </>
+        )}
+      </div>
+
+      {ready ? (
+        <>
+          <ul className={`mt-3 list-disc pl-5 ${muted}`}>
+            <li>期間外の記録は除いています。</li>
+            {summary.hasProfile ? (
+              <li>よく行く場所（自宅・職場の座標）の一覧は除いています。</li>
+            ) : null}
+            {result.stats.droppedMemories > 0 ? (
+              <li>期間の外にまたがる「旅のまとめ」は除いています。</li>
+            ) : null}
+            {!result.includeRaw && (summary.rawSignals > 0 || isRecords) ? (
+              <li>Wi-Fi スキャンなどの生データは除いています。</li>
+            ) : null}
+          </ul>
+          {result.stats.homeOrWork > 0 ? (
+            <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+              自宅・職場の滞在が {formatCount(result.stats.homeOrWork)}
+              件含まれます。渡したくない場合は出発日・帰宅日を外してください。
+            </p>
+          ) : null}
+        </>
+      ) : null}
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={!ready}
+          className={primaryButton}
+          onClick={() => result && download(result)}
+        >
+          JSON を保存
+        </button>
+        <button
+          type="button"
+          disabled={!ready}
+          className={secondaryButton}
+          onClick={() => {
+            if (!result) return
+            const { blob } = result
+            copy(result).then(
+              () => setCopied({ blob, ok: true }),
+              () => setCopied({ blob, ok: false }),
+            )
+          }}
+        >
+          コピー
+        </button>
+      </div>
+      <p role="status" className="mt-2 text-sm">
+        {result && copied?.blob === result.blob ? (
+          copied.ok ? (
+            <span className="text-emerald-700 dark:text-emerald-400">
+              コピーしました。
+            </span>
+          ) : (
+            <span className="text-rose-700 dark:text-rose-400">
+              コピーできませんでした。「JSON を保存」を使ってください。
+            </span>
+          )
+        ) : null}
+      </p>
+    </section>
+  )
+}
