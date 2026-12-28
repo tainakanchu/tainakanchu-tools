@@ -19,6 +19,7 @@ import {
   Moon,
   PlaneLanding,
   Printer,
+  Scissors,
   SlidersVertical,
   Sparkles,
   Sun,
@@ -50,6 +51,7 @@ const TOOL_ICONS: Record<string, ComponentType<{ size?: number }>> = {
   timetable: CalendarClock,
   'taiwan-arrival-card': PlaneLanding,
   'taiwan-map': MapPinned,
+  'timeline-trimmer': Scissors,
   'magnify-image': ZoomIn,
   'online-roulette': Dices,
 }

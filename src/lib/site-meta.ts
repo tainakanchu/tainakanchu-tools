@@ -141,6 +141,15 @@ export const TOOL_META: ReadonlyArray<ToolMeta> = [
     ogImagePath: '/assets/og/meeting-recorder.png',
     category: 'desk',
   },
+  {
+    slug: 'timeline-trimmer',
+    name: 'Googleタイムライン切り出し',
+    description:
+      'Google マップのタイムラインから書き出した全期間の JSON を、年・月・日付で必要な期間だけに絞って保存できるブラウザ完結ツール。',
+    path: '/tools/timeline-trimmer',
+    ogImagePath: '/assets/og/timeline-trimmer.png',
+    category: 'desk',
+  },
   // イベント
   {
     slug: 'timetable',
@@ -224,6 +233,7 @@ const ORDER_BY_CATEGORY: Record<ToolCategoryId, ReadonlyArray<string>> = {
     'actual-size-layout',
     'risograph',
     'meeting-recorder',
+    'timeline-trimmer',
     'magnify-image',
   ],
   event: [

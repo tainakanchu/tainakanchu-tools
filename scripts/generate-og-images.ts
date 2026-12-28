@@ -559,6 +559,44 @@ const CARDS: ReadonlyArray<CardDef> = [
     ],
   },
   {
+    slug: 'timeline-trimmer',
+    titleFontSize: 80,
+    titleLines: [
+      { text: 'Google', y: 250 },
+      { text: 'タイムライン', y: 350 },
+      { text: '切り出し', y: 450 },
+    ],
+    scene: [
+      {
+        icon: 'route',
+        part: 'all',
+        cx: 940,
+        cy: 300,
+        size: 190,
+        rotate: 0,
+        color: 'main',
+      },
+      {
+        icon: 'scissors',
+        part: 'all',
+        cx: 1040,
+        cy: 430,
+        size: 105,
+        rotate: -9,
+        color: 'sub',
+      },
+      {
+        icon: 'calendar-range',
+        part: 'all',
+        cx: 828,
+        cy: 195,
+        size: 76,
+        rotate: 0,
+        color: 'accent',
+      },
+    ],
+  },
+  {
     // トップ用サイトカード: ツールアイコンではなくアバター角丸を中央に
     slug: 'site',
     // かな 8 文字を 84/96px にするとカードに食い込むため少し落とす
