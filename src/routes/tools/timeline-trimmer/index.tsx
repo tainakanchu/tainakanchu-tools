@@ -11,7 +11,7 @@ import type { Period } from './-components/PeriodPicker'
 import { ResultPanel } from './-components/ResultPanel'
 import type { Trimmed } from './-components/ResultPanel'
 import { card, muted, secondaryButton } from './-components/styles'
-import { formatBytes, formatCount } from './-lib/format'
+import { formatBytes, formatCount, formatMeters } from './-lib/format'
 import type { TimelineFormat } from './-lib/timeline'
 import { SupersededError, TrimmerClient } from './-lib/trimmerClient'
 import type { LoadSummary } from './-lib/trimmer.worker'
@@ -63,6 +63,8 @@ const ACCEPT =
 /** 使うメモリは実測でファイルの 3〜4 倍。これを超えるとスマホでは厳しい */
 const LARGE_FILE_BYTES = 200 * 1024 * 1024
 
+const HOME_RADII = [500, 1000, 3000]
+
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : '処理に失敗しました'
 
@@ -76,6 +78,9 @@ function TimelineTrimmerPage() {
   const [period, setPeriod] = useState<Period>({ from: '', to: '' })
   const [includeRaw, setIncludeRaw] = useState(false)
   const [pretty, setPretty] = useState(false)
+  // 渡してしまった自宅の場所は取り消せないので、既定で除く
+  const [hideHome, setHideHome] = useState(true)
+  const [homeRadius, setHomeRadius] = useState(1000)
   const [dragging, setDragging] = useState(false)
   const [trimmed, setTrimmed] = useState<{
     key: string
@@ -140,10 +145,13 @@ function TimelineTrimmerPage() {
     summary !== undefined &&
     (summary.rawSignals > 0 || summary.format === 'takeout-records')
   const raw = showRawOption && includeRaw
+  const hideHomeRadius = summary?.canHideHome && hideHome ? homeRadius : null
   const { from, to } = period
   const valid = periodError(period) === null
   const requestKey =
-    loaded && valid ? `${loaded.seq}|${from}|${to}|${raw}|${pretty}` : null
+    loaded && valid
+      ? `${loaded.seq}|${from}|${to}|${raw}|${pretty}|${hideHomeRadius}`
+      : null
   // 条件が変わった瞬間に古い結果は使えなくなる
   const current = trimmed?.key === requestKey ? trimmed : null
 
@@ -151,12 +159,13 @@ function TimelineTrimmerPage() {
     if (requestKey === null) return
     let cancelled = false
     const timer = setTimeout(() => {
-      client.trim({ from, to, includeRaw: raw, pretty }).then(
+      const options = { from, to, includeRaw: raw, hideHomeRadius, pretty }
+      client.trim(options).then(
         (result) => {
           if (cancelled) return
           setTrimmed({
             key: requestKey,
-            result: { ...result, from, to, includeRaw: raw },
+            result: { ...result, ...options },
             error: null,
           })
         },
@@ -174,7 +183,7 @@ function TimelineTrimmerPage() {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [client, requestKey, from, to, raw, pretty])
+  }, [client, requestKey, from, to, raw, hideHomeRadius, pretty])
 
   const pickFile = () => inputRef.current?.click()
 
@@ -281,6 +290,42 @@ function TimelineTrimmerPage() {
 
           <fieldset className="flex flex-col gap-2 text-sm">
             <legend className="sr-only">オプション</legend>
+            {loaded.summary.canHideHome ? (
+              <div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <label className="flex items-center gap-2 pointer-coarse:py-2">
+                    <input
+                      type="checkbox"
+                      className="accent-cyan-600"
+                      checked={hideHome}
+                      onChange={(e) => setHideHome(e.target.checked)}
+                    />
+                    自宅・職場の周辺を除く
+                  </label>
+                  <select
+                    aria-label="除く範囲"
+                    disabled={!hideHome}
+                    value={homeRadius}
+                    onChange={(e) => setHomeRadius(Number(e.target.value))}
+                    className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-gray-900 disabled:opacity-40 pointer-coarse:py-2 pointer-coarse:text-base dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+                  >
+                    {HOME_RADII.map((radius) => (
+                      <option key={radius} value={radius}>
+                        {formatMeters(radius)}以内
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <p className="mt-1 pl-5 text-xs text-gray-600 dark:text-gray-400">
+                  Google
+                  が自宅・職場と判定した場所が対象です。経路の途切れ方から、おおよその地域は推測されることがあります。
+                </p>
+              </div>
+            ) : (
+              <p className={muted}>
+                このファイルには自宅・職場の情報がないため、その周辺を自動では除けません。
+              </p>
+            )}
             {showRawOption ? (
               <label className="flex items-center gap-2 pointer-coarse:py-2">
                 <input

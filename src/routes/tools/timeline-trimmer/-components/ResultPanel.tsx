@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react'
-import { formatBytes, formatCount } from '../-lib/format'
+import { formatBytes, formatCount, formatMeters } from '../-lib/format'
 import type { RecordKind } from '../-lib/timeline'
 import type { TrimResult } from '../-lib/trimmerClient'
-import type { LoadSummary } from '../-lib/trimmer.worker'
-import type { Period } from './PeriodPicker'
+import type { LoadSummary, TrimOptions } from '../-lib/trimmer.worker'
 import { card, muted, primaryButton, secondaryButton } from './styles'
 
 const KIND_LABELS: ReadonlyArray<[RecordKind, string]> = [
@@ -15,7 +14,7 @@ const KIND_LABELS: ReadonlyArray<[RecordKind, string]> = [
   ['other', 'その他'],
 ]
 
-export type Trimmed = TrimResult & Period & { includeRaw: boolean }
+export type Trimmed = TrimResult & TrimOptions
 
 type Props = {
   summary: LoadSummary
@@ -82,7 +81,11 @@ export function ResultPanel({ summary, fileSize, result }: Props) {
         {result === null ? (
           <p className={muted}>作成中…</p>
         ) : empty ? (
-          <p className={muted}>この期間の記録はありません。</p>
+          <p className={muted}>
+            {result.stats.nearHome > 0
+              ? '自宅・職場の周辺を除くと、この期間の記録は残りません。'
+              : 'この期間の記録はありません。'}
+          </p>
         ) : (
           <>
             <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
@@ -118,8 +121,22 @@ export function ResultPanel({ summary, fileSize, result }: Props) {
             {summary.hasProfile ? (
               <li>よく行く場所（自宅・職場の座標）の一覧は除いています。</li>
             ) : null}
+            {result.hideHomeRadius !== null && result.stats.nearHome > 0 ? (
+              <li>
+                自宅・職場から {formatMeters(result.hideHomeRadius)}
+                以内の滞在・経路と、そこを出入りする移動は除いています。
+              </li>
+            ) : null}
             {result.stats.droppedMemories > 0 ? (
               <li>期間の外にまたがる「旅のまとめ」は除いています。</li>
+            ) : null}
+            {result.includeRaw &&
+            result.hideHomeRadius !== null &&
+            summary.rawSignals > 0 ? (
+              <li>
+                Wi-Fi
+                スキャンは自宅・職場の場所を特定できるため、生データから除いています。
+              </li>
             ) : null}
             {!result.includeRaw && (summary.rawSignals > 0 || isRecords) ? (
               <li>Wi-Fi スキャンなどの生データは除いています。</li>

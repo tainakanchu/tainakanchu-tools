@@ -29,6 +29,8 @@ export type LoadSummary = {
   dayBasis: DayBasis
   hasProfile: boolean
   rawSignals: number
+  /** 自宅・職場の場所が分かり、その周辺を除けるか */
+  canHideHome: boolean
 }
 
 export type TrimOptions = FilterOptions & { pretty: boolean }
@@ -104,6 +106,7 @@ async function load(file: File): Promise<LoadSummary> {
     dayBasis: parsed.dayBasis,
     hasProfile: parsed.hasProfile,
     rawSignals: parsed.rawSignals.length,
+    canHideHome: parsed.homePlaces.points.length > 0,
   }
 }
 

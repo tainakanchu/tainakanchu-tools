@@ -12,7 +12,7 @@ const parse = (data: unknown, offset = 0) =>
   parseTimeline(data, { fallbackOffsetMinutes: () => offset })
 
 const trim = (data: unknown, from: string, to = from, includeRaw = false) =>
-  filterTimeline(parse(data), { from, to, includeRaw })
+  filterTimeline(parse(data), { from, to, includeRaw, hideHomeRadius: null })
 
 const visit = (
   startTime: string,
@@ -360,5 +360,201 @@ describe('件数', () => {
       lastDay: null,
       days: [],
     })
+  })
+})
+
+describe('自宅・職場の周辺を除く', () => {
+  const day = '2024-04-03'
+  const span = {
+    startTime: `${day}T08:00:00Z`,
+    endTime: `${day}T09:00:00Z`,
+  }
+  // 緯度 0.001 度 ≒ 111m
+  const HOME = '35.0000000°, 139.0000000°'
+  const NEAR = '35.0050000°, 139.0000000°' // 約 560m
+  const FAR = '35.0200000°, 139.0000000°' // 約 2.2km
+
+  const hide = (data: unknown, radius = 1000, includeRaw = false) =>
+    filterTimeline(parse(data), {
+      from: day,
+      to: day,
+      includeRaw,
+      hideHomeRadius: radius,
+    })
+  const stay = (latLng: string, semanticType = 'UNKNOWN', extra = {}) => ({
+    ...span,
+    visit: {
+      topCandidate: { semanticType, placeLocation: { latLng } },
+      ...extra,
+    },
+  })
+  const move = (start: string, end: string) => ({
+    ...span,
+    activity: { start: { latLng: start }, end: { latLng: end } },
+  })
+  const path = (...points: Array<string>) => ({
+    ...span,
+    timelinePath: points.map((p) => ({ point: p, time: span.startTime })),
+  })
+  const profile = {
+    frequentPlaces: [
+      { placeId: 'home-id', placeLocation: HOME, label: 'HOME' },
+      { placeId: 'cafe-id', placeLocation: FAR, label: 'CAFE' },
+    ],
+  }
+
+  it('範囲内の滞在・経路の点と、出入りする移動を除く', () => {
+    const data = {
+      semanticSegments: [
+        stay(HOME, 'HOME'),
+        stay(NEAR),
+        stay(FAR),
+        move(HOME, FAR),
+        move(FAR, NEAR),
+        move(FAR, FAR),
+        path(HOME, NEAR, FAR),
+        path(HOME),
+      ],
+      userLocationProfile: profile,
+    }
+    const original = structuredClone(data)
+    const { output, stats } = hide(data)
+    expect(output).toEqual({
+      semanticSegments: [stay(FAR), move(FAR, FAR), path(FAR)],
+    })
+    expect(stats).toMatchObject({ total: 3, nearHome: 6, homeOrWork: 0 })
+    expect(data).toEqual(original)
+
+    // 範囲を狭めると、約 560m の場所は残る
+    expect(hide(data, 500).output).toEqual({
+      semanticSegments: [
+        stay(NEAR),
+        stay(FAR),
+        move(FAR, NEAR),
+        move(FAR, FAR),
+        path(NEAR, FAR),
+      ],
+    })
+  })
+
+  it('一覧が無くても、期間外の自宅の滞在から場所を知る', () => {
+    const data = [
+      {
+        startTime: '2020-01-01T00:00:00Z',
+        endTime: '2020-01-01T08:00:00Z',
+        visit: {
+          topCandidate: {
+            semanticType: 'Inferred Home',
+            placeID: 'home-id',
+            placeLocation: 'geo:35.000000,139.000000',
+          },
+        },
+      },
+      {
+        ...span,
+        activity: { start: 'geo:35.005,139.0', end: 'geo:36.0,139.0' },
+      },
+      {
+        ...span,
+        timelinePath: [
+          { point: 'geo:35.02,139.0', durationMinutesOffsetFromStartTime: '1' },
+        ],
+      },
+    ]
+    expect(hide(data).output).toEqual([data[2]])
+  })
+
+  it('入れ子に残った候補地や場所 ID も除く', () => {
+    const other = { placeId: 'x', placeLocation: { latLng: FAR } }
+    const data = {
+      semanticSegments: [
+        stay(FAR, 'UNKNOWN', {
+          otherCandidates: [{ placeLocation: { latLng: NEAR } }, other],
+        }),
+        {
+          ...span,
+          timelineMemory: {
+            trip: {
+              destinations: [
+                { identifier: { placeId: 'home-id' } },
+                { identifier: { placeId: 'x' } },
+              ],
+            },
+          },
+        },
+      ],
+      userLocationProfile: profile,
+    }
+    expect(hide(data).output).toEqual({
+      semanticSegments: [
+        stay(FAR, 'UNKNOWN', { otherCandidates: [other] }),
+        {
+          ...span,
+          timelineMemory: {
+            trip: { destinations: [{ identifier: { placeId: 'x' } }] },
+          },
+        },
+      ],
+    })
+  })
+
+  it('生データは周辺の測位と Wi-Fi スキャンを除く', () => {
+    const timestamp = span.startTime
+    const far = { position: { LatLng: FAR, timestamp } }
+    const activity = { activityRecord: { timestamp } }
+    const data = {
+      semanticSegments: [],
+      rawSignals: [
+        { position: { LatLng: NEAR, timestamp } },
+        far,
+        { wifiScan: { deliveryTime: timestamp, devicesRecords: [] } },
+        activity,
+      ],
+      userLocationProfile: profile,
+    }
+    expect(hide(data, 1000, true).output).toEqual({
+      semanticSegments: [],
+      rawSignals: [far, activity],
+    })
+  })
+
+  it('旧 Takeout の E7 座標（桁あふれを含む）', () => {
+    const duration = {
+      startTimestamp: span.startTime,
+      endTimestamp: span.endTime,
+    }
+    const place = (latitudeE7: number, longitudeE7: number, type = '') => ({
+      placeVisit: {
+        location: { latitudeE7, longitudeE7, semanticType: type },
+        duration,
+      },
+    })
+    const kept = {
+      activitySegment: {
+        startLocation: { latitudeE7: 410_000_000, longitudeE7: -740_000_000 },
+        waypointPath: {
+          waypoints: [{ latE7: 410_000_000, lngE7: -740_000_000 }],
+        },
+        duration,
+      },
+    }
+    const data = {
+      timelineObjects: [
+        place(400_000_000, 2 ** 32 - 740_000_000, 'TYPE_HOME'),
+        place(400_050_000, -740_000_000),
+        {
+          activitySegment: {
+            ...kept.activitySegment,
+            waypointPath: {
+              waypoints: [
+                { latE7: 400_000_000, lngE7: -740_000_000 },
+                ...kept.activitySegment.waypointPath.waypoints,
+              ],
+            },
+          },
+        },
+      ],
+    }
+    expect(hide(data).output).toEqual({ timelineObjects: [kept] })
   })
 })

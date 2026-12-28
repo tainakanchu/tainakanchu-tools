@@ -36,6 +36,15 @@ export type ParsedTimeline = {
   dayBasis: DayBasis
   /** よく行く場所（自宅・職場の座標）の一覧が入っていたか */
   hasProfile: boolean
+  homePlaces: HomePlaces
+}
+
+type LatLng = { lat: number; lng: number }
+
+/** ファイル全体から集めた自宅・職場。引っ越し前の自宅なども含む */
+export type HomePlaces = {
+  points: Array<LatLng>
+  placeIds: ReadonlySet<string>
 }
 
 export type ParseOptions = {
@@ -47,6 +56,8 @@ export type FilterOptions = {
   from: string
   to: string
   includeRaw: boolean
+  /** 自宅・職場からこの距離（m）以内を除く。null なら除かない */
+  hideHomeRadius: number | null
 }
 
 export type FilterStats = {
@@ -58,6 +69,8 @@ export type FilterStats = {
   rawSignals: number
   /** 期間の外にはみ出すので落とした「旅のまとめ」の件数 */
   droppedMemories: number
+  /** 自宅・職場の周辺なので、丸ごとまたは一部を除いたレコードの件数 */
+  nearHome: number
 }
 
 export type DailyCounts = {
@@ -479,7 +492,144 @@ export function parseTimeline(
     skipped,
     dayBasis,
     hasProfile: isObject(field(data, 'userLocationProfile')),
+    homePlaces: collectHomePlaces(data, records),
   }
+}
+
+/* ---------- 自宅・職場の周辺 ---------- */
+
+// Android は "35.68°, 139.76°"、iOS は "geo:35.68,139.76"
+const LAT_LNG_RE = /^(?:geo:)?(-?\d+(?:\.\d+)?)°?,\s*(-?\d+(?:\.\d+)?)°?$/
+
+function readLatLng(value: unknown): LatLng | null {
+  if (typeof value !== 'string') return null
+  if (!value.includes('°') && !value.startsWith('geo:')) return null
+  const match = LAT_LNG_RE.exec(value)
+  return match ? { lat: Number(match[1]), lng: Number(match[2]) } : null
+}
+
+const E7_KEYS = [
+  ['latitudeE7', 'longitudeE7'],
+  ['latE7', 'lngE7'],
+  ['centerLatE7', 'centerLngE7'],
+] as const
+
+// 旧 Takeout には 32bit で桁あふれした値が混ざることがある
+const fromE7 = (value: number, max: number): number =>
+  (value > max * 1e7 ? value - 2 ** 32 : value) / 1e7
+
+function readE7(value: Record<string, unknown>): Array<LatLng> {
+  const found: Array<LatLng> = []
+  for (const [latKey, lngKey] of E7_KEYS) {
+    const lat = value[latKey]
+    const lng = value[lngKey]
+    if (typeof lat === 'number' && typeof lng === 'number') {
+      found.push({ lat: fromE7(lat, 90), lng: fromE7(lng, 180) })
+    }
+  }
+  return found
+}
+
+function readPlaceId(value: unknown): string | null {
+  const id = field(value, 'placeId') ?? field(value, 'placeID')
+  return typeof id === 'string' && id !== '' ? id : null
+}
+
+function collectHomePlaces(
+  data: unknown,
+  records: Array<IndexedRecord>,
+): HomePlaces {
+  // 同じ場所が滞在のたびに出てくるので、約 10m 単位でまとめる
+  const points = new Map<string, LatLng>()
+  const placeIds = new Set<string>()
+  const add = (place: unknown) => {
+    const location = field(place, 'placeLocation')
+    const single = readLatLng(location) ?? readLatLng(field(location, 'latLng'))
+    const found = single ? [single] : isObject(place) ? readE7(place) : []
+    for (const at of found) {
+      points.set(`${at.lat.toFixed(4)},${at.lng.toFixed(4)}`, at)
+    }
+    const id = readPlaceId(place)
+    if (id) placeIds.add(id)
+  }
+
+  const frequent = field(field(data, 'userLocationProfile'), 'frequentPlaces')
+  if (Array.isArray(frequent)) {
+    for (const place of frequent) {
+      if (isHomeOrWork(field(place, 'label'))) add(place)
+    }
+  }
+  for (const { raw, homeOrWork } of records) {
+    if (!homeOrWork) continue
+    add(field(raw.visit, 'topCandidate') ?? field(raw.placeVisit, 'location'))
+  }
+  return { points: [...points.values()], placeIds }
+}
+
+const METERS_PER_DEGREE = 111_195
+
+/** 数 km までの比較なので、平面とみなして測る */
+function isWithin(a: LatLng, b: LatLng, radius: number): boolean {
+  const y = (a.lat - b.lat) * METERS_PER_DEGREE
+  if (Math.abs(y) > radius) return false
+  const degrees = Math.abs(a.lng - b.lng)
+  const x =
+    Math.min(degrees, 360 - degrees) *
+    METERS_PER_DEGREE *
+    Math.cos((b.lat * Math.PI) / 180)
+  return Math.hypot(x, y) <= radius
+}
+
+const DROP = Symbol('drop')
+
+/**
+ * 自宅・職場の周辺を指すものを取り除く関数を作る。
+ * 周辺の座標・自宅や職場の印・その場所の ID を持つオブジェクトは、いちばん内側の
+ * 配列からその要素ごと外す（経路の点・滞在の他の候補など）。配列の中でなければ
+ * レコードごと DROP を返す。移動の端点だけを消さないのは、残る距離や時刻が手がかりに
+ * なるうえ、端点の無い移動を読めないツールがあるため。
+ * 形式ごとに項目を挙げないのは、知らない項目に残った座標も漏らさないため
+ */
+function createHomeScrubber({ points, placeIds }: HomePlaces, radius: number) {
+  const isNear = (at: LatLng) =>
+    points.some((point) => isWithin(at, point, radius))
+
+  const scrub = (value: unknown): unknown => {
+    if (typeof value === 'string') {
+      const at = readLatLng(value)
+      return at && isNear(at) ? DROP : value
+    }
+    if (Array.isArray(value)) {
+      const kept: Array<unknown> = []
+      let changed = false
+      for (const item of value) {
+        const next = scrub(item)
+        if (next !== item) changed = true
+        if (next !== DROP) kept.push(next)
+      }
+      return changed ? kept : value
+    }
+    if (!isObject(value)) return value
+    const id = readPlaceId(value)
+    if (
+      isHomeOrWork(value.semanticType) ||
+      (id !== null && placeIds.has(id)) ||
+      readE7(value).some(isNear)
+    ) {
+      return DROP
+    }
+    let result = value
+    for (const [key, child] of Object.entries(value)) {
+      const next = scrub(child)
+      if (next === DROP) return DROP
+      if (next !== child) {
+        if (result === value) result = { ...value }
+        result[key] = next
+      }
+    }
+    return result
+  }
+  return scrub
 }
 
 /* ---------- 件数の集計 ---------- */
@@ -551,11 +701,15 @@ const withoutRawKeys = (location: Record<string, unknown>) =>
 
 export function filterTimeline(
   parsed: ParsedTimeline,
-  { from, to, includeRaw }: FilterOptions,
+  { from, to, includeRaw, hideHomeRadius }: FilterOptions,
 ): { output: unknown; stats: FilterStats } {
   const fromDay = stringToDay(from)
   const toDayValue = stringToDay(to)
   const inRange = (day: number) => day >= fromDay && day <= toDayValue
+  const scrub =
+    hideHomeRadius === null
+      ? null
+      : createHomeScrubber(parsed.homePlaces, hideHomeRadius)
 
   const stats: FilterStats = {
     total: 0,
@@ -564,6 +718,7 @@ export function filterTimeline(
     homeOrWork: 0,
     rawSignals: 0,
     droppedMemories: 0,
+    nearHome: 0,
   }
   const items: Array<unknown> = []
 
@@ -592,6 +747,16 @@ export function filterTimeline(
     if (parsed.format === 'takeout-records' && !includeRaw) {
       item = withoutRawKeys(item)
     }
+    if (scrub) {
+      const scrubbed = scrub(item)
+      if (scrubbed !== item) stats.nearHome++
+      if (!isObject(scrubbed)) continue
+      const path = scrubbed.timelinePath
+      if (record.kind === 'path' && Array.isArray(path) && path.length === 0) {
+        continue
+      }
+      item = scrubbed
+    }
     items.push(item)
 
     stats.total++
@@ -611,7 +776,11 @@ export function filterTimeline(
     if (includeRaw) {
       const rawSignals: Array<unknown> = []
       for (const signal of parsed.rawSignals) {
-        if (inRange(signal.day)) rawSignals.push(signal.raw)
+        if (!inRange(signal.day)) continue
+        // Wi-Fi スキャンは座標が無くても、機器の MAC アドレスから場所を引ける
+        if (scrub && isObject(field(signal.raw, 'wifiScan'))) continue
+        if (scrub && scrub(signal.raw) === DROP) continue
+        rawSignals.push(signal.raw)
       }
       stats.rawSignals = rawSignals.length
       output = { semanticSegments: items, rawSignals }

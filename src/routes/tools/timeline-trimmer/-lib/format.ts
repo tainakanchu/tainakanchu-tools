@@ -7,3 +7,6 @@ export function formatBytes(bytes: number): string {
 
 export const formatCount = (count: number): string =>
   count.toLocaleString('ja-JP')
+
+export const formatMeters = (meters: number): string =>
+  meters < 1000 ? `${meters} m` : `${meters / 1000} km`
